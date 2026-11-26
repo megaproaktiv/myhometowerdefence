@@ -1,0 +1,115 @@
+{
+  "steps": [
+    {
+      "detail": "build cursor moved 1056 px; zombies walked up to 841 px in from School Lane",
+      "passed": true,
+      "step": "move"
+    },
+    {
+      "detail": "built 2 guns (Gatling + Flamethrower); they fired 52 shots and killed 6 zombies; first gun upgraded to level 2",
+      "passed": true,
+      "step": "act"
+    },
+    {
+      "detail": "drawn: level, score, wave, money, population, shop, streets, pause",
+      "passed": true,
+      "step": "hud"
+    },
+    {
+      "detail": "flamethrower set draugr on fire (seen burning: true); burning did 93 damage over time",
+      "passed": true,
+      "step": "burn"
+    },
+    {
+      "detail": "Space paused (paused: true), zombies stood still while paused: true, Space resumed: true",
+      "passed": true,
+      "step": "pause"
+    },
+    {
+      "detail": "population 100 on map 1; a walker reached the longhouse after 27 s and, still alive, killed 4.3 people in 5 s",
+      "passed": true,
+      "step": "population"
+    },
+    {
+      "detail": "pressing U started a 3.0 s upgrade (gun still level 1 meanwhile: true); it reached level 2 afterwards; upgrade times by level: 3.00, 4.75, 6.50, 8.25, 10.00 s",
+      "passed": true,
+      "step": "upgrade time"
+    },
+    {
+      "detail": "hut revived a person in 10 s: true; with a full house it overcrowded and people went down (99, then 98): true; a new block ended it and raised room to 125: true",
+      "passed": true,
+      "step": "healing hut"
+    },
+    {
+      "detail": "undefended: wave 2 came by itself after 39 s, when every wave-1 draugr had reached the longhouse (true); defeated wave: wave 2 came 3.0 s later",
+      "passed": true,
+      "step": "auto waves"
+    },
+    {
+      "detail": "wolf ran off-road through 6 points at 46 px/s, reached the longhouse after 21 s and attacked 118° away from where it came in",
+      "passed": true,
+      "step": "wolf"
+    },
+    {
+      "detail": "dozen ants vs Gatling: 0 killed, vs Flamethrower: 12 killed; iron draugr vs Gatling: 0 killed, vs Tesla: 1 killed; ants always come in dozens: true",
+      "passed": true,
+      "step": "ants and iron"
+    },
+    {
+      "detail": "walker on map 1: size 9.0, health 50, stage 0; same walker with the same hp factor on map 7 wave 6: size 15.8, health 140, stage 3 (speed unchanged: true); stages: map 1 wave 1: 0, map 3 wave 6: 1, map 5 wave 1: 1, map 7 wave 6: 3",
+      "passed": true,
+      "step": "escalations"
+    },
+    {
+      "detail": "1 of 9 maps: complete = false; all 9 maps: complete = true; next quest East starts at Some((2, 0))",
+      "passed": true,
+      "step": "quest 3x3"
+    },
+    {
+      "detail": "H opened help: true; both tabs drawn (creatures and buildings): true; 8 creature kinds, 8 buildable kinds listed",
+      "passed": true,
+      "step": "help"
+    },
+    {
+      "detail": "saved 1 guns, $505, map (1, 0), 1 defended; loaded back: (1, 505, (1, 0), 1)",
+      "passed": true,
+      "step": "save and resume"
+    },
+    {
+      "detail": "typed name \"Ragnar\" stored on the high-score list: true",
+      "passed": true,
+      "step": "high-score name"
+    },
+    {
+      "detail": "a Gatling next to the longhouse did 0 damage to a flyer (ground only); the Heimdall Flak shot one down after 14 s; wave 2 brings 1 flyer(s)",
+      "passed": true,
+      "step": "air defense"
+    },
+    {
+      "detail": "zombie health at difficulty 1-5: 60%, 80%, 100%, 130%, 185%",
+      "passed": true,
+      "step": "difficulty"
+    },
+    {
+      "detail": "6 kills gave 60 points; each person killed costs 5 points (map 1)",
+      "passed": true,
+      "step": "score"
+    },
+    {
+      "detail": "31 game sounds triggered; synthesized sounds audible: true; music loop audible: true",
+      "passed": true,
+      "step": "sound"
+    },
+    {
+      "detail": "12 street-name labels, 2 zombie routes",
+      "passed": true,
+      "step": "map"
+    },
+    {
+      "detail": "after defending map 1 the game asked for a direction (chooser shown: true), the player pointed East, the larger map was shown (overview: true), and map 2 started 600 m East of home right next to it",
+      "passed": true,
+      "step": "next map"
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,1047 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "street data source",
+   "group": "map",
+   "value": "OpenStreetMap Overpass API",
+   "source": "decided: Google Maps needs a paid key"
+  },
+  {
+   "name": "player location",
+   "group": "map",
+   "value": "IP lookup or typed place",
+   "source": "request: location of the user"
+  },
+  {
+   "name": "field width",
+   "group": "map",
+   "value": 600,
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "field height",
+   "group": "map",
+   "value": 444,
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "metres per pixel",
+   "group": "map",
+   "value": 0.6,
+   "unit": "m/px",
+   "estimated": true
+  },
+  {
+   "name": "zombie routes levels 1-2",
+   "group": "map",
+   "value": 2,
+   "estimated": true
+  },
+  {
+   "name": "zombie routes level 3+",
+   "group": "map",
+   "value": 3,
+   "estimated": true
+  },
+  {
+   "name": "upgrades per gun",
+   "group": "artillery",
+   "value": 5,
+   "source": "request: upgraded five times"
+  },
+  {
+   "name": "upgrade damage multiplier",
+   "group": "artillery",
+   "value": 1.4,
+   "unit": "x per level",
+   "estimated": true
+  },
+  {
+   "name": "upgrade fire rate bonus",
+   "group": "artillery",
+   "value": 0.12,
+   "unit": "+fraction per level",
+   "estimated": true
+  },
+  {
+   "name": "upgrade range bonus",
+   "group": "artillery",
+   "value": 0.06,
+   "unit": "+fraction per level",
+   "estimated": true
+  },
+  {
+   "name": "upgrade blast bonus",
+   "group": "artillery",
+   "value": 0.08,
+   "unit": "+fraction per level",
+   "estimated": true
+  },
+  {
+   "name": "upgrade price factor",
+   "group": "artillery",
+   "value": "base cost x (0.5 + 0.25 x level)",
+   "estimated": true
+  },
+  {
+   "name": "sell refund",
+   "group": "artillery",
+   "value": 0.7,
+   "unit": "fraction",
+   "estimated": true
+  },
+  {
+   "name": "gatling cost",
+   "group": "gatling gun",
+   "value": 60,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "gatling damage",
+   "group": "gatling gun",
+   "value": 6,
+   "estimated": true
+  },
+  {
+   "name": "gatling fire rate",
+   "group": "gatling gun",
+   "value": 6.0,
+   "unit": "shots/s",
+   "estimated": true
+  },
+  {
+   "name": "gatling range",
+   "group": "gatling gun",
+   "value": 110,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "cannon cost",
+   "group": "field cannon",
+   "value": 100,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "cannon damage",
+   "group": "field cannon",
+   "value": 35,
+   "estimated": true
+  },
+  {
+   "name": "cannon fire rate",
+   "group": "field cannon",
+   "value": 1.0,
+   "unit": "shots/s",
+   "estimated": true
+  },
+  {
+   "name": "cannon range",
+   "group": "field cannon",
+   "value": 130,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "cannon blast radius",
+   "group": "field cannon",
+   "value": 32,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "cannon shell speed",
+   "group": "field cannon",
+   "value": 450,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "howitzer cost",
+   "group": "howitzer",
+   "value": 150,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "howitzer damage",
+   "group": "howitzer",
+   "value": 95,
+   "estimated": true
+  },
+  {
+   "name": "howitzer fire rate",
+   "group": "howitzer",
+   "value": 0.35,
+   "unit": "shots/s",
+   "estimated": true
+  },
+  {
+   "name": "howitzer range",
+   "group": "howitzer",
+   "value": 230,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "howitzer minimum range",
+   "group": "howitzer",
+   "value": 60,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "howitzer blast radius",
+   "group": "howitzer",
+   "value": 55,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "howitzer shell flight time",
+   "group": "howitzer",
+   "value": 1.1,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "tesla cost",
+   "group": "tesla coil",
+   "value": 130,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "tesla damage",
+   "group": "tesla coil",
+   "value": 22,
+   "estimated": true
+  },
+  {
+   "name": "tesla fire rate",
+   "group": "tesla coil",
+   "value": 1.5,
+   "unit": "shots/s",
+   "estimated": true
+  },
+  {
+   "name": "tesla range",
+   "group": "tesla coil",
+   "value": 100,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "tesla hits",
+   "group": "tesla coil",
+   "value": 3,
+   "estimated": true
+  },
+  {
+   "name": "tesla jump range",
+   "group": "tesla coil",
+   "value": 75,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "tesla damage per jump",
+   "group": "tesla coil",
+   "value": 0.8,
+   "unit": "x",
+   "estimated": true
+  },
+  {
+   "name": "walker health",
+   "group": "zombies",
+   "value": 50,
+   "estimated": true
+  },
+  {
+   "name": "walker speed",
+   "group": "zombies",
+   "value": 38,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "walker reward",
+   "group": "zombies",
+   "value": 5,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "runner health",
+   "group": "zombies",
+   "value": 30,
+   "estimated": true
+  },
+  {
+   "name": "runner speed",
+   "group": "zombies",
+   "value": 70,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "runner reward",
+   "group": "zombies",
+   "value": 6,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "brute health",
+   "group": "zombies",
+   "value": 220,
+   "estimated": true
+  },
+  {
+   "name": "brute speed",
+   "group": "zombies",
+   "value": 24,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "brute reward",
+   "group": "zombies",
+   "value": 15,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "brute lives taken",
+   "group": "zombies",
+   "value": 3,
+   "estimated": true
+  },
+  {
+   "name": "boss health",
+   "group": "zombies",
+   "value": 1500,
+   "estimated": true
+  },
+  {
+   "name": "boss speed",
+   "group": "zombies",
+   "value": 20,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "boss reward",
+   "group": "zombies",
+   "value": 100,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "boss lives taken",
+   "group": "zombies",
+   "value": 10,
+   "estimated": true
+  },
+  {
+   "name": "health growth per wave",
+   "group": "zombies",
+   "value": 1.12,
+   "unit": "x",
+   "estimated": true
+  },
+  {
+   "name": "health growth per level",
+   "group": "zombies",
+   "value": 0.25,
+   "unit": "+fraction",
+   "estimated": true
+  },
+  {
+   "name": "waves per level",
+   "group": "waves",
+   "value": 10,
+   "estimated": true
+  },
+  {
+   "name": "zombies per wave",
+   "group": "waves",
+   "value": "8 + 3 x wave, boss on waves 5 and 10",
+   "estimated": true
+  },
+  {
+   "name": "spawn gap",
+   "group": "waves",
+   "value": "max(0.35, 0.95 - 0.05 x wave)",
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "wave clear bonus",
+   "group": "waves",
+   "value": "20 + 5 x wave",
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "start money",
+   "group": "economy",
+   "value": "250 + 75 x (level - 1)",
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "game speeds",
+   "group": "controls",
+   "value": "x1, x2, x3",
+   "estimated": true
+  },
+  {
+   "name": "choose gun",
+   "group": "controls",
+   "value": "keys 1-4 or click card",
+   "estimated": true
+  },
+  {
+   "name": "build or select",
+   "group": "controls",
+   "value": "left click",
+   "estimated": true
+  },
+  {
+   "name": "cancel",
+   "group": "controls",
+   "value": "right click or Esc",
+   "estimated": true
+  },
+  {
+   "name": "upgrade",
+   "group": "controls",
+   "value": "U",
+   "estimated": true
+  },
+  {
+   "name": "sell",
+   "group": "controls",
+   "value": "S or Delete",
+   "estimated": true
+  },
+  {
+   "name": "speed",
+   "group": "controls",
+   "value": "F",
+   "estimated": true
+  },
+  {
+   "name": "sound on/off",
+   "group": "controls",
+   "value": "M",
+   "estimated": true
+  },
+  {
+   "name": "theme",
+   "group": "look",
+   "value": "future, techno, Viking",
+   "source": "person's request round 2"
+  },
+  {
+   "name": "gun 1 name",
+   "group": "look",
+   "value": "Berserker Gatling",
+   "estimated": true
+  },
+  {
+   "name": "gun 2 name",
+   "group": "look",
+   "value": "Fenrir Railgun",
+   "estimated": true
+  },
+  {
+   "name": "gun 3 name",
+   "group": "look",
+   "value": "Mjölnir Howitzer",
+   "estimated": true
+  },
+  {
+   "name": "gun 4 name",
+   "group": "look",
+   "value": "Odin's Tesla Spire",
+   "estimated": true
+  },
+  {
+   "name": "sound",
+   "group": "sound",
+   "value": "synthesized effects + looping techno beat with horn drone",
+   "source": "person's request round 2"
+  },
+  {
+   "name": "music tempo",
+   "group": "sound",
+   "value": 128,
+   "unit": "BPM",
+   "estimated": true
+  },
+  {
+   "name": "music volume",
+   "group": "sound",
+   "value": 0.35,
+   "estimated": true
+  },
+  {
+   "name": "points system",
+   "group": "score",
+   "value": "kills add points, leaks subtract points",
+   "source": "person's request round 2"
+  },
+  {
+   "name": "walker kill points",
+   "group": "score",
+   "value": 10,
+   "unit": "points x level",
+   "estimated": true
+  },
+  {
+   "name": "runner kill points",
+   "group": "score",
+   "value": 15,
+   "unit": "points x level",
+   "estimated": true
+  },
+  {
+   "name": "brute kill points",
+   "group": "score",
+   "value": 40,
+   "unit": "points x level",
+   "estimated": true
+  },
+  {
+   "name": "boss kill points",
+   "group": "score",
+   "value": 300,
+   "unit": "points x level",
+   "estimated": true
+  },
+  {
+   "name": "wave clear points",
+   "group": "score",
+   "value": "25 x wave",
+   "estimated": true
+  },
+  {
+   "name": "level clear points",
+   "group": "score",
+   "value": "100 x lives left x level",
+   "estimated": true
+  },
+  {
+   "name": "high score list size",
+   "group": "score",
+   "value": 10,
+   "estimated": true
+  },
+  {
+   "name": "high score entry",
+   "group": "score",
+   "value": "score, level, date, place",
+   "source": "person's request round 2: high score list with the date"
+  },
+  {
+   "name": "next map distance east-west",
+   "group": "map",
+   "value": 600,
+   "unit": "m",
+   "source": "person's request round 3: maps touch so they cover more ground"
+  },
+  {
+   "name": "next map distance north-south",
+   "group": "map",
+   "value": 444,
+   "unit": "m",
+   "source": "person's request round 3"
+  },
+  {
+   "name": "next map direction",
+   "group": "map",
+   "value": "player chooses N, NE, E, SE, S, SW, W, NW after defending a map",
+   "source": "person's request round 3"
+  },
+  {
+   "name": "quest bonus",
+   "group": "quest",
+   "value": "1000 x quest number",
+   "unit": "points",
+   "estimated": true
+  },
+  {
+   "name": "overview after choosing",
+   "group": "quest",
+   "value": "all defended maps joined, new map highlighted",
+   "source": "person's request round 3"
+  },
+  {
+   "name": "flamethrower cost",
+   "group": "flamethrower",
+   "value": 90,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "flamethrower damage per shot",
+   "group": "flamethrower",
+   "value": 4,
+   "estimated": true
+  },
+  {
+   "name": "flamethrower fire rate",
+   "group": "flamethrower",
+   "value": 5.0,
+   "unit": "shots/s",
+   "estimated": true
+  },
+  {
+   "name": "flamethrower range",
+   "group": "flamethrower",
+   "value": 85,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "flamethrower cone",
+   "group": "flamethrower",
+   "value": 44,
+   "unit": "degrees",
+   "estimated": true
+  },
+  {
+   "name": "burn damage",
+   "group": "flamethrower",
+   "value": 9,
+   "unit": "per s",
+   "source": "person's request round 4: zombies with flames lose power over time; number estimated"
+  },
+  {
+   "name": "burn time",
+   "group": "flamethrower",
+   "value": 3.0,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "population map 1",
+   "group": "population",
+   "value": 100,
+   "source": "person's request round 4: population like 100 that grows with the level"
+  },
+  {
+   "name": "population growth per map",
+   "group": "population",
+   "value": 50,
+   "estimated": true
+  },
+  {
+   "name": "people killed per second",
+   "group": "population",
+   "value": "0.9 x (size/9)^2 x (0.5 + 0.5 x speed/38) x difficulty",
+   "source": "person's request round 4: size and speed decide how many people a draugr kills over time; numbers estimated"
+  },
+  {
+   "name": "person killed penalty",
+   "group": "score",
+   "value": "5 x level",
+   "unit": "points",
+   "estimated": true
+  },
+  {
+   "name": "difficulty levels",
+   "group": "difficulty",
+   "value": "1 Lukewarm, 2 Brisk, 3 Grim, 4 Brutal, 5 Death March",
+   "source": "person's request round 4"
+  },
+  {
+   "name": "difficulty points factors",
+   "group": "difficulty",
+   "value": "0.5, 0.75, 1.0, 1.5, 2.5",
+   "estimated": true
+  },
+  {
+   "name": "default difficulty",
+   "group": "difficulty",
+   "value": 2,
+   "estimated": true
+  },
+  {
+   "name": "pause",
+   "group": "controls",
+   "value": "Space or round pause/play button",
+   "source": "person's request round 4"
+  },
+  {
+   "name": "ground",
+   "group": "look",
+   "value": "grass and mud, dark asphalt streets",
+   "source": "person's request round 4"
+  },
+  {
+   "name": "flak cost",
+   "group": "heimdall flak",
+   "value": 120,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "flak damage",
+   "group": "heimdall flak",
+   "value": 16,
+   "estimated": true
+  },
+  {
+   "name": "flak fire rate",
+   "group": "heimdall flak",
+   "value": 2.5,
+   "unit": "shots/s",
+   "estimated": true
+  },
+  {
+   "name": "flak range",
+   "group": "heimdall flak",
+   "value": 170,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "flak burst radius",
+   "group": "heimdall flak",
+   "value": 18,
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "flak hits air",
+   "group": "heimdall flak",
+   "value": true,
+   "source": "person's request round 5: weapon that fires on the ground and in the air"
+  },
+  {
+   "name": "other guns hit air",
+   "group": "artillery",
+   "value": false,
+   "source": "person's request round 5: the only weapon, so it's air defense"
+  },
+  {
+   "name": "flyer health",
+   "group": "zombies",
+   "value": 70,
+   "estimated": true
+  },
+  {
+   "name": "flyer speed",
+   "group": "zombies",
+   "value": 18,
+   "unit": "px/s",
+   "source": "person's request round 5: fly slowly; number estimated"
+  },
+  {
+   "name": "flyer reward",
+   "group": "zombies",
+   "value": 12,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "flyer kill points",
+   "group": "score",
+   "value": 25,
+   "unit": "points x level",
+   "estimated": true
+  },
+  {
+   "name": "flyers per wave",
+   "group": "waves",
+   "value": "from wave 2: wave/2 x difficulty count factor",
+   "estimated": true
+  },
+  {
+   "name": "flyer route",
+   "group": "zombies",
+   "value": "straight line from a random field edge point to the longhouse",
+   "estimated": true
+  },
+  {
+   "name": "boss growl",
+   "group": "sound",
+   "value": "on appearing, every 4.5 s while alive, on death",
+   "source": "person, round 5: end monsters should growl"
+  },
+  {
+   "name": "gun types",
+   "group": "artillery",
+   "value": 7,
+   "source": "request (4) + flamethrower (round 4) + air defense (round 5) + healing hut (person's request round 6)"
+  },
+  {
+   "name": "upgrade time level 1 to 2",
+   "group": "upgrades",
+   "value": 3.0,
+   "unit": "s",
+   "source": "person's request round 6: about 3 seconds at the beginning"
+  },
+  {
+   "name": "upgrade time level 5 to 6",
+   "group": "upgrades",
+   "value": 10.0,
+   "unit": "s",
+   "source": "person's request round 6: up to 10 seconds for the highest grade"
+  },
+  {
+   "name": "upgrade time steps",
+   "group": "upgrades",
+   "value": "3, 4.75, 6.5, 8.25, 10",
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "gun works while upgrading",
+   "group": "upgrades",
+   "value": false,
+   "estimated": true
+  },
+  {
+   "name": "healing hut cost",
+   "group": "healing hut",
+   "value": 110,
+   "unit": "$",
+   "source": "person's request round 6: medium-priced; number estimated"
+  },
+  {
+   "name": "healing interval by level",
+   "group": "healing hut",
+   "value": "10, 9, 8, 7, 6, 5",
+   "unit": "s",
+   "source": "person's request round 6"
+  },
+  {
+   "name": "overcrowding",
+   "group": "healing hut",
+   "value": "a revive past capacity flips the hut: it then costs 1 person per interval until sold or a block is built",
+   "source": "person's request round 6"
+  },
+  {
+   "name": "block capacity",
+   "group": "longhouse",
+   "value": 25,
+   "unit": "people",
+   "estimated": true
+  },
+  {
+   "name": "block cost",
+   "group": "longhouse",
+   "value": "100 + 50 x blocks built",
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "block build time",
+   "group": "longhouse",
+   "value": 5.0,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "build block",
+   "group": "controls",
+   "value": "B or click the longhouse",
+   "estimated": true
+  },
+  {
+   "name": "difficulty health factors",
+   "group": "difficulty",
+   "value": "0.6, 0.8, 1.0, 1.3, 1.85",
+   "estimated": true
+  },
+  {
+   "name": "next wave",
+   "group": "controls",
+   "value": "W calls the next wave early",
+   "source": "person's request round 7"
+  },
+  {
+   "name": "automatic next wave",
+   "group": "waves",
+   "value": "when every draugr of the wave is destroyed or has reached the longhouse",
+   "source": "person's request round 7"
+  },
+  {
+   "name": "automatic wave delay",
+   "group": "waves",
+   "value": 3.0,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "wolf health",
+   "group": "zombies",
+   "value": 60,
+   "estimated": true
+  },
+  {
+   "name": "wolf speed",
+   "group": "zombies",
+   "value": 48,
+   "unit": "px/s",
+   "source": "person's request round 7: medium speed; number estimated"
+  },
+  {
+   "name": "wolf reward",
+   "group": "zombies",
+   "value": 8,
+   "unit": "$",
+   "estimated": true
+  },
+  {
+   "name": "wolf kill points",
+   "group": "score",
+   "value": 15,
+   "unit": "points x level",
+   "estimated": true
+  },
+  {
+   "name": "wolf route",
+   "group": "zombies",
+   "value": "starts at a street entry, leaves the streets, arcs 90-180 degrees around the longhouse, attacks from another side",
+   "source": "person's request round 7"
+  },
+  {
+   "name": "wolves per wave",
+   "group": "waves",
+   "value": "from wave 3: wave/3 x difficulty count factor",
+   "estimated": true
+  },
+  {
+   "name": "maps per quest",
+   "group": "quest",
+   "value": "9 (3x3 square: centre and the 8 around it)",
+   "source": "person's request round 8"
+  },
+  {
+   "name": "save and resume",
+   "group": "game",
+   "value": "saved on quit, every 5 s and at map changes; next start continues where you were",
+   "source": "person's request round 8"
+  },
+  {
+   "name": "high score name",
+   "group": "score",
+   "value": "typed in when a run makes the top 10 (max 16 letters)",
+   "source": "person's request round 8"
+  },
+  {
+   "name": "ant swarm size",
+   "group": "zombies",
+   "value": 12,
+   "source": "person's request round 8: always comes in dozens"
+  },
+  {
+   "name": "ant health",
+   "group": "zombies",
+   "value": 8,
+   "estimated": true
+  },
+  {
+   "name": "ant speed",
+   "group": "zombies",
+   "value": 42,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "ant hurt by",
+   "group": "zombies",
+   "value": "flamethrower only",
+   "source": "person's request round 8"
+  },
+  {
+   "name": "ants from wave",
+   "group": "waves",
+   "value": "4 (1 dozen), 8+ (2 dozens)",
+   "estimated": true
+  },
+  {
+   "name": "iron draugr health",
+   "group": "zombies",
+   "value": 120,
+   "estimated": true
+  },
+  {
+   "name": "iron draugr speed",
+   "group": "zombies",
+   "value": 26,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "iron draugr hurt by",
+   "group": "zombies",
+   "value": "Tesla Spire only",
+   "source": "person's request round 8: metal zombie only defeated by the electricity thing"
+  },
+  {
+   "name": "iron draugr from wave",
+   "group": "waves",
+   "value": "5 (wave/5 x difficulty count)",
+   "estimated": true
+  },
+  {
+   "name": "help screen",
+   "group": "controls",
+   "value": "H or Help button: creature tab and building tab",
+   "source": "person's request round 8"
+  },
+  {
+   "name": "escalation stages",
+   "group": "escalation",
+   "value": 3,
+   "source": "person's request round 9: three escalations with raised levels"
+  },
+  {
+   "name": "escalation speed change",
+   "group": "escalation",
+   "value": "none",
+   "source": "person's request round 9: not getting faster"
+  },
+  {
+   "name": "escalation size factors",
+   "group": "escalation",
+   "value": "1.25, 1.5, 1.75",
+   "source": "person's request round 9: bigger in size; numbers estimated"
+  },
+  {
+   "name": "escalation health factors",
+   "group": "escalation",
+   "value": "1.6, 2.2, 2.8",
+   "source": "person's request round 9: stronger; numbers estimated"
+  },
+  {
+   "name": "escalation reward factors",
+   "group": "escalation",
+   "value": "1.5, 2.0, 2.5",
+   "estimated": true
+  },
+  {
+   "name": "escalation stage rule",
+   "group": "escalation",
+   "value": "clamp((level-1)/2 + (wave>=6) - 1, 0, 3)",
+   "estimated": true
+  },
+  {
+   "name": "wolf sound",
+   "group": "sound",
+   "value": "low snarling growl ~92 Hz, volume 0.3",
+   "source": "person's request round 9: much lower, more growl-like"
+  }
+ ]
+}
