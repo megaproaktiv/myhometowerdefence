@@ -42,12 +42,33 @@ pub struct SelfTest {
     save_ok: bool,
     save_detail: String,
     name_ok: bool,
+    popup_frames: u32,
+    popup_dist: f32,
+    popup_kinds: Vec<ZKind>,
+    popup_paused: bool,
 }
 
 impl SelfTest {
     /// Scripted player: picks guns, moves the cursor, clicks and presses keys like a person would.
     pub fn drive(&mut self, app: &mut App, frame: u32) -> Vec<Action> {
         let mut v = Vec::new();
+        // A "new enemy" card is open: check the game is paused under it, then click "Got it".
+        if let Some(k) = app.popups.first().copied() {
+            let d = app.game.as_ref().and_then(|g| g.zombies.first()).map(|z| z.dist).unwrap_or(0.0);
+            if self.popup_frames == 0 {
+                self.popup_dist = d;
+                if !self.popup_kinds.contains(&k) {
+                    self.popup_kinds.push(k);
+                }
+            }
+            self.popup_frames += 1;
+            if self.popup_frames >= 4 {
+                self.popup_paused = (d - self.popup_dist).abs() < 0.01;
+                self.popup_frames = 0;
+                v.push(Action::ClosePopup);
+            }
+            return v;
+        }
         match frame {
             1 => {
                 // Same as choosing difficulty 3 and "Play in a made-up sample town" (no internet in checks).
@@ -514,6 +535,8 @@ impl SelfTest {
                 {"step": "wolf", "passed": wolf_ok, "detail": wolf_detail},
                 {"step": "ants and iron", "passed": imm_ok, "detail": imm_detail},
                 {"step": "escalations", "passed": esc_ok, "detail": esc_detail},
+                {"step": "new enemy card", "passed": self.popup_kinds.contains(&ZKind::Walker) && self.popup_paused,
+                 "detail": format!("cards shown the first time these appeared: {:?}; game paused while the card was open: {}", self.popup_kinds, self.popup_paused)},
                 {"step": "quest 3x3", "passed": self.quest_ok, "detail": self.quest_detail},
                 {"step": "help", "passed": self.help_open && self.help_tabs == 3,
                  "detail": format!("H opened help: {}; both tabs drawn (creatures and buildings): {}; {} creature kinds, {} buildable kinds listed", self.help_open, self.help_tabs == 3, ALL_ZKINDS.len(), ALL_KINDS.len() + 1)},

@@ -45,6 +45,7 @@ impl Game {
             auto_waves: 0,
             ant_warned: false,
             iron_warned: false,
+            spawned_kinds: Vec::new(),
         }
     }
 
@@ -386,6 +387,9 @@ impl Game {
 
     fn spawn(&mut self, kind: ZKind, path: usize, hm: f32, wave: u32) {
         let s = zspec(kind);
+        if !self.spawned_kinds.contains(&kind) {
+            self.spawned_kinds.push(kind);
+        }
         // Higher map levels bring escalated draugr: bigger and tougher, not faster.
         let tier = escalation(self.level, wave);
         let hp = s.hp * hm * tier_hp(tier);

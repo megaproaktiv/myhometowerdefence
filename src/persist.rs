@@ -94,6 +94,7 @@ impl App {
             "level": self.level,
             "carry_score": self.carry_score,
             "covered": self.covered.iter().map(|c| json!([c.tile.0, c.tile.1, c.level])).collect::<Vec<_>>(),
+            "seen": self.seen_kinds.iter().filter_map(|k| ALL_ZKINDS.iter().position(|x| x == k)).collect::<Vec<_>>(),
             "map": map_state,
         });
         if let Some(dir) = path.parent() {
@@ -140,6 +141,12 @@ impl App {
         self.carry_score = v["carry_score"].as_i64().unwrap_or(0);
         self.run_recorded = false;
         self.last_rank = None;
+        // Creatures already met keep their "new enemy" card closed after a restart.
+        self.seen_kinds = v["seen"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|i| i.as_u64()).filter_map(|i| ALL_ZKINDS.get(i as usize).copied()).collect())
+            .unwrap_or_default();
+        self.popups.clear();
         self.covered.clear();
         for c in v["covered"].as_array().cloned().unwrap_or_default() {
             let tile = (c[0].as_i64().unwrap_or(0) as i32, c[1].as_i64().unwrap_or(0) as i32);

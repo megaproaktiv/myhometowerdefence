@@ -46,6 +46,14 @@ Upgrade price from level L = base cost × (0.5 + 0.25·L), rounded to 5. Selling
 
 | 7 Eir's Healing Hut (round 6) | 110 (medium) | – | – | – | – | no weapon: revives 1 person in the longhouse every 10 s (level 1), 9, 8, 7, 6, 5 s (level 6) |
 
+## Round 12 (person's requests)
+- **Sound button** in the in-game top bar (speaker picture: waves = on, red ✗ = off; hover shows a hint). M still works.
+- **Resizable window**: everything is drawn into a fixed 1280×800 picture and scaled to fit the window (keeping its
+  shape, black bars on the sides or top/bottom); mouse positions are converted back, so clicks land where they look.
+- **New enemy card**: the first time each creature kind appears in a run, the game pauses and a card shows its picture,
+  description, health, speed, size, reward, points, people killed per second, first wave, what can hurt it and a tip.
+  "Got it" / Enter / Space / Esc closes it. Cards already seen are remembered in the save; a new run shows them again.
+
 ## Round 9 (person's requests)
 - **Escalations** ("with raised levels all draugr can have three escalations — not faster, but bigger and stronger"):
   stage = clamp((map level − 1) div 2 + (wave ≥ 6 ? 1 : 0) − 1, 0, 3) → maps 1–2: none; map 3–4: I from wave 6;

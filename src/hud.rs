@@ -35,6 +35,47 @@ impl App {
         clicked
     }
 
+    /// Speaker button: sound waves when on, a red cross when off. Shows "Sound on/off" when hovered.
+    pub fn sound_button(&self, r: Rect, click: bool) -> bool {
+        let hot = r.contains(self.mouse);
+        let muted = self.audio.muted;
+        let accent = if muted { Color::new(0.6, 0.6, 0.65, 1.0) } else { NEON };
+        draw_rectangle(r.x, r.y, r.w, r.h, if hot { shade(accent, 0.5) } else { shade(accent, 0.25) });
+        draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5, if hot { WHITE } else { accent });
+        // Speaker: a small box and a cone.
+        let c = vec2(r.x + 14.0, r.y + r.h / 2.0);
+        let col = if muted { GRAY } else { WHITE };
+        draw_rectangle(c.x - 6.0, c.y - 3.5, 5.0, 7.0, col);
+        draw_triangle(vec2(c.x - 1.0, c.y - 3.5), vec2(c.x - 1.0, c.y + 3.5), vec2(c.x + 6.0, c.y - 8.0), col);
+        draw_triangle(vec2(c.x - 1.0, c.y + 3.5), vec2(c.x + 6.0, c.y + 8.0), vec2(c.x + 6.0, c.y - 8.0), col);
+        if muted {
+            let x = vec2(c.x + 14.0, c.y);
+            draw_line(x.x - 4.0, x.y - 4.0, x.x + 4.0, x.y + 4.0, 2.0, NEON_RED);
+            draw_line(x.x - 4.0, x.y + 4.0, x.x + 4.0, x.y - 4.0, 2.0, NEON_RED);
+        } else {
+            for (i, rad) in [5.0f32, 9.0].iter().enumerate() {
+                let steps = 8;
+                for s in 0..steps {
+                    let a0 = -0.8 + 1.6 * s as f32 / steps as f32;
+                    let a1 = -0.8 + 1.6 * (s + 1) as f32 / steps as f32;
+                    let o = vec2(c.x + 7.0, c.y);
+                    draw_line(o.x + a0.cos() * rad, o.y + a0.sin() * rad, o.x + a1.cos() * rad, o.y + a1.sin() * rad, 1.5, with_alpha(NEON, 1.0 - i as f32 * 0.3));
+                }
+            }
+        }
+        if hot {
+            let tip = if muted { "Sound off — click to turn on (M)" } else { "Sound on — click to mute (M)" };
+            let w = text_w(tip, 13) + 12.0;
+            draw_rectangle(r.x + r.w - w, r.y + r.h + 4.0, w, 20.0, Color::new(0.0, 0.0, 0.0, 0.85));
+            text(tip, r.x + r.w - w + 6.0, r.y + r.h + 18.0, 13, WHITE);
+        }
+        let clicked = click && hot;
+        if clicked {
+            self.click_snd.set(true);
+        }
+        clicked
+    }
+
     /// Round pause/play key like on a cassette recorder: raised with a pause sign while the game
     /// runs, pressed in with a glowing play sign while paused.
     pub fn round_pause_button(&self, c: Vec2, r: f32, click: bool) -> bool {
@@ -124,6 +165,10 @@ impl App {
         drawn.push("population");
         text(&format!("Draugr {}", g.zombies_left()), x + 282.0, 27.0, 15, Color::new(0.6, 0.95, 0.8, 1.0));
         let snd = if self.audio.muted { "Sound off [M]" } else { "Sound on [M]" };
+        // Sound on/off button with a speaker picture.
+        if self.sound_button(Rect::new(WIN_W - 220.0, 6.0, 40.0, 28.0), click) {
+            acts.push(Action::Mute);
+        }
         // Help and menu buttons (the menu saves; "Continue" on the title brings you back).
         if self.button(Rect::new(WIN_W - 176.0, 6.0, 82.0, 28.0), "Help [H]", true, NEON, click) {
             acts.push(Action::Help);

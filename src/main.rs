@@ -69,6 +69,8 @@ pub enum Action {
     SaveName,
     /// Continue the saved game (title screen).
     Continue,
+    /// Close the "new enemy" card.
+    ClosePopup,
     /// Point the next map in compass direction 0..8.
     Dir(usize),
     /// Start defending the previewed map.
@@ -161,6 +163,9 @@ pub struct App {
     pub save_timer: f32,
     /// Which help tabs have been drawn (bit per tab; for the self-test).
     pub help_seen: Cell<u8>,
+    /// Creature kinds already met in this run, and "new enemy" cards waiting to be shown.
+    pub seen_kinds: Vec<ZKind>,
+    pub popups: Vec<ZKind>,
 }
 
 fn n_paths(level: u32) -> usize {
@@ -230,6 +235,8 @@ impl App {
             name_typed: String::new(),
             save_timer: 0.0,
             help_seen: Cell::new(0),
+            seen_kinds: Vec::new(),
+            popups: Vec::new(),
         }
     }
 
@@ -244,6 +251,8 @@ impl App {
         self.quest_no = 1;
         self.quest_map = 1;
         self.restore = None;
+        self.seen_kinds.clear();
+        self.popups.clear();
         self.start_level(level, true);
     }
 
@@ -471,6 +480,11 @@ impl App {
             Action::Help => self.help = if self.help.is_some() { None } else { Some(0) },
             Action::HelpTab(t) => self.help = Some(t),
             Action::SaveName => self.save_name(),
+            Action::ClosePopup => {
+                if !self.popups.is_empty() {
+                    self.popups.remove(0);
+                }
+            }
             Action::Continue => {
                 if !self.load_game() {
                     self.flash("No saved game found");
@@ -551,8 +565,8 @@ impl App {
                 self.save_game();
             }
         }
-        // The help screen pauses the game.
-        if self.screen != Screen::Playing || self.paused || self.help.is_some() {
+        // The help screen and "new enemy" cards pause the game.
+        if self.screen != Screen::Playing || self.paused || self.help.is_some() || !self.popups.is_empty() {
             return;
         }
         if let Some(g) = self.game.as_mut() {
@@ -584,6 +598,16 @@ impl App {
         if self.name_entry {
             if is_key_pressed(KeyCode::Enter) {
                 v.push(Action::SaveName);
+            }
+            return v;
+        }
+        // A "new enemy" card is open: Enter / Space / Esc close it, nothing else goes to the game.
+        if !self.popups.is_empty() {
+            if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) || is_key_pressed(KeyCode::Escape) {
+                v.push(Action::ClosePopup);
+            }
+            if is_key_pressed(KeyCode::M) {
+                v.push(Action::Mute);
             }
             return v;
         }
@@ -670,12 +694,21 @@ pub fn spots_near_route(g: &Game, count: usize) -> Vec<Vec2> {
 }
 
 fn window_conf() -> Conf {
+    // Developer option to start with another window size: MHTD_WINDOW=1600x900.
+    let (w, h) = std::env::var("MHTD_WINDOW")
+        .ok()
+        .and_then(|s| {
+            let (a, b) = s.split_once('x')?;
+            Some((a.parse().ok()?, b.parse().ok()?))
+        })
+        .unwrap_or((WIN_W as i32, WIN_H as i32));
     Conf {
         window_title: "MyHomeTowerDefense".to_string(),
-        window_width: WIN_W as i32,
-        window_height: WIN_H as i32,
+        window_width: w,
+        window_height: h,
         high_dpi: false,
-        window_resizable: false,
+        // The window can be resized; the game scales to fit (see the main loop).
+        window_resizable: true,
         ..Default::default()
     }
 }
@@ -802,16 +835,26 @@ async fn main() {
                 app.home = Some(GeoLoc { lat: 12.345, lon: 67.89, label: "Springfield, Example Country".into() });
             } else {
                 setup_screenshot(&mut app, osm);
-                // Developer views of the help screen.
+                // The picture shows the game itself, not "new enemy" cards (unless asked).
+                app.seen_kinds = ALL_ZKINDS.to_vec();
+                // Developer views of the help screen and a first-sight card.
                 if args.iter().any(|a| a == "--show-help") {
                     app.help = Some(0);
                 } else if args.iter().any(|a| a == "--show-help2") {
                     app.help = Some(1);
+                } else if args.iter().any(|a| a == "--show-popup") {
+                    app.popups = vec![ZKind::Iron];
                 }
             }
         }
         Mode::SelfTest => {}
     }
+    // Everything is drawn into a fixed 1280×800 picture, which is then scaled to fit the
+    // (resizable) window, with black bars where the shapes differ.
+    let canvas = render_target(WIN_W as u32, WIN_H as u32);
+    canvas.texture.set_filter(FilterMode::Linear);
+    let mut canvas_cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, WIN_W, WIN_H));
+    canvas_cam.render_target = Some(canvas.clone());
     let mut frame: u32 = 0;
     let mut test = selftest::SelfTest::default();
     loop {
@@ -819,17 +862,21 @@ async fn main() {
             keep_in_background();
         }
         let dt = if mode == Mode::Normal { get_frame_time() } else { 1.0 / 60.0 };
+        let (sw, sh) = (screen_width(), screen_height());
+        let scale = (sw / WIN_W).min(sh / WIN_H).max(0.01);
+        let offset = vec2((sw - WIN_W * scale) / 2.0, (sh - WIN_H * scale) / 2.0);
         if mode == Mode::Normal {
+            // Mouse position in game coordinates.
             let (mx, my) = mouse_position();
-            app.mouse = vec2(mx, my);
+            app.mouse = (vec2(mx, my) - offset) / scale;
         }
         if mode == Mode::Normal && is_quit_requested() {
             app.save_game();
             break;
         }
         let real_click = mode == Mode::Normal && is_mouse_button_pressed(MouseButton::Left);
-        // While the help screen is open, clicks belong to it.
-        let click = real_click && app.help.is_none();
+        // While the help screen or a "new enemy" card is open, clicks belong to it.
+        let click = real_click && app.help.is_none() && app.popups.is_empty();
         app.poll(dt);
         if app.name_entry && mode == Mode::Normal {
             app.read_name();
@@ -842,6 +889,7 @@ async fn main() {
             actions.extend(test.drive(&mut app, frame));
         }
 
+        set_camera(&canvas_cam);
         clear_background(BLACK);
         match app.screen {
             Screen::Title => app.draw_title(click),
@@ -869,6 +917,11 @@ async fn main() {
         if app.help.is_some() {
             let h = app.draw_help(real_click);
             actions.extend(h);
+        } else if app.screen == Screen::Playing {
+            if let Some(z) = app.popups.first().copied() {
+                let p = app.draw_first_sight(z, real_click);
+                actions.extend(p);
+            }
         }
         if mode == Mode::SelfTest {
             let m = app.mouse;
@@ -876,6 +929,17 @@ async fn main() {
             draw_line(m.x - 10.0, m.y, m.x + 10.0, m.y, 1.0, WHITE);
             draw_line(m.x, m.y - 10.0, m.x, m.y + 10.0, 1.0, WHITE);
         }
+        // Show the finished picture, scaled to the window.
+        set_default_camera();
+        clear_background(BLACK);
+        draw_texture_ex(
+            &canvas.texture,
+            offset.x,
+            offset.y,
+            WHITE,
+            // Pictures drawn through a camera come out upside down: flip back.
+            DrawTextureParams { dest_size: Some(vec2(WIN_W * scale, WIN_H * scale)), flip_y: true, ..Default::default() },
+        );
         for a in actions {
             app.apply(a);
         }
@@ -888,6 +952,14 @@ async fn main() {
         let sounds: Vec<audio::Sfx> = app.game.as_mut().map(|g| g.sfx.drain(..).collect()).unwrap_or_default();
         for s in sounds {
             app.audio.play(s, now);
+        }
+        // First time a creature kind shows up in this run: queue its card (pauses the game).
+        let spawned: Vec<ZKind> = app.game.as_mut().map(|g| g.spawned_kinds.drain(..).collect()).unwrap_or_default();
+        for k in spawned {
+            if !app.seen_kinds.contains(&k) {
+                app.seen_kinds.push(k);
+                app.popups.push(k);
+            }
         }
         if mode == Mode::SelfTest {
             test.observe(&app);

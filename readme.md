@@ -39,6 +39,12 @@ Before you defend it, the new map is shown next to the ones you have already def
 
 ![Next map preview](screenshots/next-map-preview.png)
 
+### New enemy card
+The first time a creature appears in a run, the game pauses and shows a card with its picture, numbers, which gun can
+hurt it and a tip. "Got it" (or Enter) continues.
+
+![New enemy card](screenshots/new-enemy-card.png)
+
 ### Help — creatures
 Every draugr and beast with health, speed, size, reward, points, how fast it kills people and which gun can hurt it.
 
@@ -163,8 +169,11 @@ Higher difficulties also bring more, slightly faster draugr, less starting money
 | W | send the next wave early (wave 1: start) |
 | Space or the round play/pause key | pause and resume |
 | F | game speed x1 / x2 / x3 |
-| M | sound on / off |
-| H | help (all creatures and buildings with their numbers) |
+| Speaker button (top right) or M | sound on / off |
+| H or the Help button | help (all creatures and buildings with their numbers) |
+| Enter / Space / Esc | close a "new enemy" card |
+
+The window can be **resized or maximised**; the game scales to fit (black bars fill any leftover space).
 | Enter | next map after a win; save your high-score name |
 | R | try again after a loss |
 

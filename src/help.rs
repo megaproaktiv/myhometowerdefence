@@ -197,3 +197,85 @@ impl App {
         acts
     }
 }
+
+/// A short tip for fighting each kind (first-sight card).
+fn tip(z: ZKind) -> &'static str {
+    match z {
+        ZKind::Walker => "Build guns next to the red routes to stop them before the longhouse.",
+        ZKind::Runner => "Fast: the Gatling and the Tesla Spire react quickly enough.",
+        ZKind::Brute => "Tough: Railgun and Howitzer blasts wear it down.",
+        ZKind::Boss => "Huge health: focus all your fire and upgrade your guns.",
+        ZKind::Flyer => "Ignores the streets. Only the Heimdall Flak [6] can shoot it down!",
+        ZKind::Wolf => "Runs off the roads and attacks from another side - guard the longhouse all round.",
+        ZKind::Ant => "A dozen at once. Only the Surtr Flamethrower [5] can burn them!",
+        ZKind::Iron => "Bullets and fire bounce off. Only Odin's Tesla Spire [4] hurts it!",
+    }
+}
+
+/// How big to draw each kind on a card.
+fn card_scale(z: ZKind) -> f32 {
+    match z {
+        ZKind::Boss => 2.2,
+        ZKind::Flyer => 2.0,
+        ZKind::Ant => 5.0,
+        ZKind::Wolf => 2.2,
+        _ => 3.2,
+    }
+}
+
+impl App {
+    /// "First sight" card: shown (and the game paused) the first time a kind appears in a run.
+    pub fn draw_first_sight(&self, z: ZKind, click: bool) -> Vec<Action> {
+        let mut acts = Vec::new();
+        let t = self.time;
+        draw_rectangle(0.0, 0.0, WIN_W, WIN_H, Color::new(0.0, 0.0, 0.0, 0.45));
+        let r = Rect::new(WIN_W / 2.0 - 360.0, 170.0, 720.0, 380.0);
+        let special = is_special(z);
+        let accent = if special { RUNE_GOLD } else { NEON };
+        draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.03, 0.05, 0.07, 0.98));
+        draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.5, accent);
+        rune_row(r.x + 20.0, r.y + 18.0, 30, 11.0, with_alpha(accent, 0.5), 2);
+        let (name, desc, appears) = zinfo(z);
+        glow_text_c(&format!("New enemy: {name}"), r.x + r.w / 2.0, r.y + 62.0, 30, accent);
+        // Big picture on grass.
+        let pic = Rect::new(r.x + 24.0, r.y + 86.0, 200.0, 200.0);
+        draw_rectangle(pic.x, pic.y, pic.w, pic.h, crate::scene::GRASS);
+        draw_rectangle_lines(pic.x, pic.y, pic.w, pic.h, 1.0, with_alpha(accent, 0.5));
+        let zc = sample_zombie(z, vec2(pic.x + pic.w / 2.0, pic.y + pic.h / 2.0 + 10.0), t);
+        crate::sprites::set_scale(card_scale(z));
+        draw_draugr(&zc, Vec2::ZERO);
+        crate::sprites::set_scale(1.0);
+        let s = zspec(z);
+        let x = pic.x + pic.w + 24.0;
+        let dim = Color::new(0.75, 0.82, 0.86, 1.0);
+        text(desc, x, r.y + 108.0, 17, WHITE);
+        text(&format!("Health {:.0}  ·  Speed {:.0} px/s  ·  Size {:.1} px", s.hp, s.speed, s.radius), x, r.y + 140.0, 15, dim);
+        text(&format!("Reward ${}  ·  {} points × map level", s.reward, kill_points(z, 1)), x, r.y + 164.0, 15, RUNE_GOLD);
+        text(&format!("At the longhouse kills ≈{:.1} people per second", kill_rate(s.radius, s.speed)), x, r.y + 188.0, 15, Color::new(1.0, 0.55, 0.45, 1.0));
+        let extra = if z == ZKind::Ant { format!("  ·  comes in dozens ({ANT_DOZEN})") } else { String::new() };
+        text(&format!("Appears: {appears}{extra}"), x, r.y + 212.0, 15, dim);
+        let hb = hurt_by(z);
+        text(&fit(&format!("Hurt by: {hb}"), 17, r.w - (x - r.x) - 20.0), x, r.y + 244.0, 17, if special { RUNE_GOLD } else { Color::new(0.5, 1.0, 0.7, 1.0) });
+        // Tip, wrapped onto two lines if needed.
+        let tipt = tip(z);
+        let maxw = r.w - (x - r.x) - 20.0;
+        let mut line = String::new();
+        let mut y = r.y + 274.0;
+        for word in tipt.split(' ') {
+            let try_line = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+            if text_w(&try_line, 15) > maxw && !line.is_empty() {
+                text(&line, x, y, 15, WHITE);
+                y += 20.0;
+                line = word.to_string();
+            } else {
+                line = try_line;
+            }
+        }
+        text(&line, x, y, 15, WHITE);
+        if self.button(Rect::new(r.x + r.w / 2.0 - 110.0, r.y + r.h - 62.0, 220.0, 44.0), "Got it  [Enter]", true, accent, click) {
+            acts.push(Action::ClosePopup);
+        }
+        text_c("The game is paused while this card is open.", r.x + r.w / 2.0, r.y + r.h - 8.0, 12, GRAY);
+        acts
+    }
+}

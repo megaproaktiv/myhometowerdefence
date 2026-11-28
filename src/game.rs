@@ -403,6 +403,8 @@ pub struct Game {
     pub auto_waves: u32,
     pub ant_warned: bool,
     pub iron_warned: bool,
+    /// Kinds that appeared this frame (the app shows a "first sight" card for new ones).
+    pub spawned_kinds: Vec<ZKind>,
     pub bonus_pending: Option<u32>,
     pub outcome: Outcome,
     pub time: f32,

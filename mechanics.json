@@ -1042,6 +1042,24 @@
    "group": "sound",
    "value": "low snarling growl ~92 Hz, volume 0.3",
    "source": "person's request round 9: much lower, more growl-like"
+  },
+  {
+   "name": "sound toggle",
+   "group": "controls",
+   "value": "speaker button in the top bar (and M)",
+   "source": "person's request round 12"
+  },
+  {
+   "name": "window",
+   "group": "display",
+   "value": "resizable; 1280x800 picture scaled to fit, letterboxed",
+   "source": "person's request round 12"
+  },
+  {
+   "name": "first-sight card",
+   "group": "help",
+   "value": "pauses the game the first time a creature kind appears in a run",
+   "source": "person's request round 12"
   }
  ]
 }

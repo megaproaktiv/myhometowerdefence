@@ -61,6 +61,11 @@
       "step": "escalations"
     },
     {
+      "detail": "cards shown the first time these appeared: [Walker]; game paused while the card was open: true",
+      "passed": true,
+      "step": "new enemy card"
+    },
+    {
       "detail": "1 of 9 maps: complete = false; all 9 maps: complete = true; next quest East starts at Some((2, 0))",
       "passed": true,
       "step": "quest 3x3"
