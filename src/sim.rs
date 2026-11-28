@@ -10,6 +10,21 @@ use macroquad::rand::gen_range;
 
 impl Game {
     pub fn new(field: Field, level: u32, diff: u32) -> Game {
+        let mut g = Game::blank(field, level, diff);
+        // Entering a new realm: say what it brings.
+        let news = match level {
+            2 => Some("RAGNARÖK — Eir's Healing Hut [7] unlocked!"),
+            3 => Some("VALHALLA — Einherjar Barracks [8] unlocked!"),
+            _ => None,
+        };
+        if let Some(s) = news {
+            let p = g.field.home - vec2(0.0, 70.0);
+            g.fx.push(Fx::Text { p, s: s.into(), ttl: 6.0, color: Color::new(1.0, 0.85, 0.3, 1.0) });
+        }
+        g
+    }
+
+    fn blank(field: Field, level: u32, diff: u32) -> Game {
         Game {
             field,
             level,
@@ -46,6 +61,16 @@ impl Game {
             ant_warned: false,
             iron_warned: false,
             spawned_kinds: Vec::new(),
+            citizens: Vec::new(),
+            fireballs: Vec::new(),
+            door_timer: 0.0,
+            citizens_lost: 0,
+            citizens_home: 0,
+            fireballs_thrown: 0,
+            soldiers: Vec::new(),
+            next_id: 1,
+            escorts_done: 0,
+            citizens_eaten: 0,
         }
     }
 
@@ -67,7 +92,39 @@ impl Game {
     }
 
     pub fn can_place(&self, p: Vec2) -> Result<(), &'static str> {
-        let r = TOWER_RADIUS;
+        self.can_place_r(p, TOWER_RADIUS)
+    }
+
+    /// Size of a hut built at `p`: 1.0 right by the longhouse, growing with the distance, 2.0 at the
+    /// edge of the map square (the edge in the direction of the hut).
+    pub fn hut_size(&self, p: Vec2) -> f32 {
+        let home = self.field.home;
+        let d = p - home;
+        let dist = d.length();
+        if dist < 1.0 {
+            return 1.0;
+        }
+        let u = d / dist;
+        let tx = if u.x > 1e-4 { (MAP_W - home.x) / u.x } else if u.x < -1e-4 { -home.x / u.x } else { f32::INFINITY };
+        let ty = if u.y > 1e-4 { (MAP_H - home.y) / u.y } else if u.y < -1e-4 { -home.y / u.y } else { f32::INFINITY };
+        let edge = tx.min(ty).max(1.0);
+        1.0 + (dist / edge).clamp(0.0, 1.0)
+    }
+
+    /// Footprint of a building of this kind at `p` (huts are bigger further out).
+    pub fn footprint(&self, kind: TowerKind, p: Vec2) -> f32 {
+        if is_hut(kind) {
+            build_radius(self.hut_size(p))
+        } else {
+            TOWER_RADIUS
+        }
+    }
+
+    pub fn can_place_kind(&self, kind: TowerKind, p: Vec2) -> Result<(), &'static str> {
+        self.can_place_r(p, self.footprint(kind, p))
+    }
+
+    fn can_place_r(&self, p: Vec2, r: f32) -> Result<(), &'static str> {
         if p.x < r || p.y < r || p.x > MAP_W - r || p.y > MAP_H - r {
             return Err("Too close to the edge");
         }
@@ -79,19 +136,36 @@ impl Game {
         if p.distance(self.field.home) < 34.0 {
             return Err("Too close to the longhouse");
         }
-        if self.towers.iter().any(|t| t.pos.distance(p) < r * 2.0 + 2.0) {
-            return Err("Another gun is in the way");
+        if self.towers.iter().any(|t| t.pos.distance(p) < r + build_radius(t.size) + 2.0) {
+            return Err("Another building is in the way");
         }
         Ok(())
     }
 
+    /// Seconds between two citizens from healing hut `i` (bigger huts are faster).
+    pub fn hut_interval(&self, i: usize) -> f32 {
+        let t = &self.towers[i];
+        match t.kind {
+            TowerKind::Barracks => soldier_interval(t.level),
+            _ => heal_interval(t.level) / t.size,
+        }
+    }
+
     pub fn place(&mut self, kind: TowerKind, p: Vec2) -> Result<usize, &'static str> {
         let cost = base(kind).cost;
+        if self.level < unlock_level(kind) {
+            return Err(if kind == TowerKind::Barracks { "Barracks unlock in Valhalla (map 3)" } else { "Healing huts unlock in Ragnarök (map 2)" });
+        }
         if self.money < cost {
             return Err("Not enough money");
         }
-        self.can_place(p)?;
+        self.can_place_kind(kind, p)?;
         self.money -= cost;
+        let size = if is_hut(kind) { self.hut_size(p) } else { 1.0 };
+        let first = match kind {
+            TowerKind::Barracks => soldier_interval(1),
+            _ => heal_interval(1) / size,
+        };
         self.towers.push(Tower {
             kind,
             pos: p,
@@ -103,12 +177,177 @@ impl Game {
             recoil: 0.0,
             upgrading: 0.0,
             upgrade_total: 0.0,
-            heal_t: heal_interval(1),
+            heal_t: first,
             overcrowded: false,
             revived: 0,
+            excluded: Vec::new(),
+            size,
         });
         self.sfx.push(Sfx::Build);
         Ok(self.towers.len() - 1)
+    }
+
+    /// Tell gun `i` to ignore (or no longer ignore) an enemy kind.
+    pub fn toggle_target(&mut self, i: usize, k: ZKind) {
+        if let Some(t) = self.towers.get_mut(i) {
+            if let Some(p) = t.excluded.iter().position(|x| *x == k) {
+                t.excluded.remove(p);
+            } else {
+                t.excluded.push(k);
+            }
+        }
+    }
+
+    /// Back to the default: the gun shoots at any enemy it can hurt.
+    pub fn target_any(&mut self, i: usize) {
+        if let Some(t) = self.towers.get_mut(i) {
+            t.excluded.clear();
+        }
+    }
+
+    /// Enemy kinds of the current wave (coming or already here); before wave 1, those of wave 1.
+    pub fn wave_kinds(&self) -> Vec<ZKind> {
+        let w = self.wave.max(1);
+        let mut v: Vec<ZKind> = Vec::new();
+        let mut add = |k: ZKind| {
+            if !v.contains(&k) {
+                v.push(k);
+            }
+        };
+        for k in wave_plan(w, self.diff).0 {
+            add(k);
+        }
+        for q in self.queue.iter().filter(|q| q.4 == w) {
+            add(q.1);
+        }
+        for z in self.zombies.iter().filter(|z| z.alive && z.wave == w) {
+            add(z.kind);
+        }
+        // Keep the list in the help screen's order.
+        ALL_ZKINDS.iter().copied().filter(|k| v.contains(k)).collect()
+    }
+
+    /// Click on a walking citizen: stop it, or let it go again. Returns true if one was hit.
+    pub fn toggle_citizen(&mut self, p: Vec2) -> bool {
+        // Soldiers and citizens can both be stopped and sent on again (whichever is nearest the click).
+        let cd = self.citizens.iter().filter(|c| c.alive && !c.at_door).map(|c| c.pos.distance(p)).fold(f32::INFINITY, f32::min);
+        let sd = self.soldiers.iter().filter(|s| s.alive).map(|s| s.pos.distance(p)).fold(f32::INFINITY, f32::min);
+        if sd <= 11.0 && sd <= cd {
+            if let Some(s) = self.soldiers.iter_mut().filter(|s| s.alive).min_by(|a, b| a.pos.distance(p).partial_cmp(&b.pos.distance(p)).unwrap()) {
+                s.stopped = !s.stopped;
+                return true;
+            }
+        }
+        if let Some(c) = self.citizens.iter_mut().filter(|c| c.alive && !c.at_door).min_by(|a, b| a.pos.distance(p).partial_cmp(&b.pos.distance(p)).unwrap()) {
+            if c.pos.distance(p) <= 11.0 {
+                c.stopped = !c.stopped;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Soldiers: look for an unguarded citizen and walk to it, then stay at its side to the longhouse
+    /// (there both are gone). They shoot arrows at enemies in range and get hurt by enemies touching them.
+    /// A soldier stopped by the player holds its spot and fights from there.
+    fn update_soldiers(&mut self, dt: f32) {
+        // Citizens that are still on their way (id, position, escort).
+        let walking: Vec<(u32, Vec2, u32)> = self.citizens.iter().filter(|c| c.alive && !c.at_door).map(|c| (c.id, c.pos, c.escort)).collect();
+        let mut claims: Vec<(u32, u32)> = Vec::new(); // (citizen id, soldier id)
+        let mut shots: Vec<(usize, f32, Vec2, Vec2)> = Vec::new(); // (zombie, damage, from, to)
+        for s in self.soldiers.iter_mut().filter(|s| s.alive) {
+            s.phase += dt * 6.0;
+            s.cooldown -= dt;
+            // Hurt by enemies touching it.
+            for z in self.zombies.iter().filter(|z| z.alive && !z.flying) {
+                if z.pos.distance(s.pos) < z.radius() + 6.0 {
+                    s.hp -= ENEMY_MELEE_DPS * (z.radius() / 9.0) * dt;
+                }
+            }
+            if s.hp <= 0.0 {
+                s.alive = false;
+                self.fx.push(Fx::Text { p: s.pos - vec2(0.0, 12.0), s: "soldier fell".into(), ttl: 1.2, color: Color::new(1.0, 0.4, 0.3, 1.0) });
+                self.fx.push(Fx::Splat { p: s.pos, r: 5.0, ttl: 6.0 });
+                self.sfx.push(Sfx::Death);
+                continue;
+            }
+            // Arrows at the nearest enemy in range it can hurt (not flyers, ants or iron draugr).
+            if s.cooldown <= 0.0 {
+                if let Some((zi, zp)) = self
+                    .zombies
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, z)| z.alive && !is_special(z.kind) && z.pos.distance(s.pos) <= SOLDIER_RANGE)
+                    .min_by(|a, b| a.1.pos.distance(s.pos).partial_cmp(&b.1.pos.distance(s.pos)).unwrap())
+                    .map(|(i, z)| (i, z.pos))
+                {
+                    shots.push((zi, s.dps * SOLDIER_RELOAD, s.pos, zp));
+                    s.angle = (zp - s.pos).to_angle();
+                    s.cooldown = SOLDIER_RELOAD;
+                }
+            }
+            if s.stopped {
+                continue;
+            }
+            // Its citizen: still walking? Then stay beside it. Gone in through the door? Then the soldier is done too.
+            if s.escorting != 0 {
+                match walking.iter().find(|c| c.0 == s.escorting) {
+                    Some(&(_, cpos, _)) => {
+                        let target = cpos + vec2(9.0, 3.0);
+                        let d = target - s.pos;
+                        if d.length() > 1.0 {
+                            s.pos += d.normalize() * (SOLDIER_SPEED * dt).min(d.length());
+                            s.angle = d.to_angle();
+                        }
+                        continue;
+                    }
+                    None => {
+                        let entered = self.citizens.iter().any(|c| c.alive && c.id == s.escorting && c.at_door);
+                        if entered {
+                            s.alive = false;
+                            self.escorts_done += 1;
+                            if let Some(t) = self.towers.get_mut(s.src) {
+                                t.revived += 1;
+                            }
+                            continue;
+                        }
+                        s.escorting = 0; // the citizen died: look for another one
+                    }
+                }
+            }
+            // Look for the nearest citizen nobody guards yet.
+            let free = walking
+                .iter()
+                .filter(|c| c.2 == 0 && !claims.iter().any(|cl| cl.0 == c.0))
+                .min_by(|a, b| a.1.distance(s.pos).partial_cmp(&b.1.distance(s.pos)).unwrap())
+                .copied();
+            if let Some((cid, _, _)) = free {
+                s.escorting = cid;
+                claims.push((cid, s.id));
+            } else {
+                // Nobody to guard: wait by the barracks.
+                let d = s.home - s.pos;
+                if d.length() > 1.0 {
+                    s.pos += d.normalize() * (SOLDIER_SPEED * 0.5 * dt).min(d.length());
+                }
+            }
+        }
+        for (cid, sid) in claims {
+            if let Some(c) = self.citizens.iter_mut().find(|c| c.id == cid) {
+                c.escort = sid;
+            }
+        }
+        // A citizen whose soldier fell is alone again.
+        for c in self.citizens.iter_mut().filter(|c| c.escort != 0) {
+            if !self.soldiers.iter().any(|s| s.alive && s.id == c.escort) {
+                c.escort = 0;
+            }
+        }
+        for (zi, dmg, from, to) in shots {
+            self.fx.push(Fx::Tracer { a: from, b: to, ttl: 0.08 });
+            self.damage(zi, dmg, usize::MAX);
+        }
+        self.soldiers.retain(|s| s.alive);
     }
 
     /// Put a gun back from a saved game (no cost; its value counts as spent for selling).
@@ -129,6 +368,8 @@ impl Game {
             heal_t: heal_interval(level),
             overcrowded: false,
             revived: 0,
+            excluded: Vec::new(),
+            size: if is_hut(kind) { self.hut_size(p) } else { 1.0 },
         });
     }
 
@@ -153,7 +394,7 @@ impl Game {
     }
 
     pub fn tower_at(&self, p: Vec2) -> Option<usize> {
-        self.towers.iter().position(|t| t.pos.distance(p) <= TOWER_RADIUS + 3.0)
+        self.towers.iter().position(|t| t.pos.distance(p) <= build_radius(t.size) + 3.0)
     }
 
     pub fn upgrade(&mut self, i: usize) -> Result<(), &'static str> {
@@ -180,9 +421,181 @@ impl Game {
         Ok(())
     }
 
+    fn lose_crowded_person(&mut self) {
+        let home = self.field.home;
+        self.people -= 1.0;
+        self.score = (self.score - person_penalty(self.level)).max(0);
+        self.fx.push(Fx::Text { p: home + vec2(gen_range(-10.0, 10.0), -26.0), s: "-1 crowded".into(), ttl: 1.0, color: Color::new(1.0, 0.55, 0.2, 1.0) });
+        self.sfx.push(Sfx::Leak);
+    }
+
+    /// Citizens walk (wandering a little) towards the longhouse, unless stopped by the player.
+    /// Enemies they touch kill them. At the longhouse they wait and go in one by one.
+    fn update_citizens(&mut self, dt: f32) {
+        let home = self.field.home;
+        for c in self.citizens.iter_mut().filter(|c| c.alive) {
+            c.phase += dt * 6.0;
+            if c.at_door {
+                continue;
+            }
+            // Touching an enemy on the ground: it attacks the citizen — unless its soldier is right beside it.
+            let guarded = c.escort != 0 && self.soldiers.iter().any(|s| s.alive && s.id == c.escort && s.pos.distance(c.pos) < 18.0);
+            let touched = !guarded && self.zombies.iter().any(|z| z.alive && !z.flying && z.pos.distance(c.pos) < z.radius() + 5.0);
+            if touched {
+                // A wolf eats a citizen quickly; other enemies take a little longer.
+                let wolf = self.zombies.iter().any(|z| z.alive && z.kind == ZKind::Wolf && z.pos.distance(c.pos) < z.radius() + 5.0);
+                c.hp -= dt / if wolf { WOLF_BITE_TIME } else { CITIZEN_HIT_TIME };
+                if c.hp <= 0.0 {
+                    c.alive = false;
+                    self.citizens_lost += 1;
+                    if wolf {
+                        self.citizens_eaten += 1;
+                    }
+                    let msg = if wolf { "eaten by a wolf!" } else { "citizen killed!" };
+                    self.fx.push(Fx::Text { p: c.pos - vec2(0.0, 12.0), s: msg.into(), ttl: 1.2, color: Color::new(1.0, 0.35, 0.3, 1.0) });
+                    self.fx.push(Fx::Splat { p: c.pos, r: 5.0, ttl: 6.0 });
+                    self.sfx.push(Sfx::Death);
+                    continue;
+                }
+            }
+            if c.stopped {
+                continue;
+            }
+            // Wander: the walking direction drifts, but is always pulled back towards the longhouse.
+            c.turn = (c.turn + gen_range(-2.5, 2.5) * dt).clamp(-0.9, 0.9);
+            let want = (home - c.pos).to_angle();
+            let mut diff = (want - c.heading + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            diff += c.turn;
+            c.heading += diff.clamp(-2.0 * dt, 2.0 * dt);
+            c.pos += vec2(c.heading.cos(), c.heading.sin()) * CITIZEN_SPEED * dt;
+            c.pos.x = c.pos.x.clamp(4.0, MAP_W - 4.0);
+            c.pos.y = c.pos.y.clamp(4.0, MAP_H - 4.0);
+            if c.pos.distance(home) < 30.0 {
+                c.at_door = true;
+                c.stopped = false;
+            }
+        }
+        // Waiting citizens line up in front of the door.
+        let mut k = 0;
+        for c in self.citizens.iter_mut().filter(|c| c.alive && c.at_door) {
+            let target = home + vec2(-14.0 + (k % 5) as f32 * 7.0, 26.0 + (k / 5) as f32 * 7.0);
+            c.pos = c.pos.lerp(target, (dt * 4.0).min(1.0));
+            k += 1;
+        }
+        // One by one they go in.
+        if k > 0 {
+            self.door_timer += dt;
+            if self.door_timer >= DOOR_TIME {
+                self.door_timer = 0.0;
+                if let Some(i) = self.citizens.iter().position(|c| c.alive && c.at_door) {
+                    let src = self.citizens[i].src;
+                    self.citizens[i].alive = false;
+                    // Same count as shown on screen ("People 100/100").
+                    let full = self.people_now() >= self.people_max;
+                    if full {
+                        // One too many: the longhouse is overcrowded and the hut now goes the other way.
+                        if let Some(t) = self.towers.get_mut(src).filter(|t| t.kind == TowerKind::Heal) {
+                            t.overcrowded = true;
+                        }
+                        self.fx.push(Fx::Text {
+                            p: home - vec2(0.0, 56.0),
+                            s: "Longhouse full! Overcrowded: build a new block (B)".into(),
+                            ttl: 3.0,
+                            color: Color::new(1.0, 0.6, 0.2, 1.0),
+                        });
+                        self.lose_crowded_person();
+                    } else {
+                        self.people = (self.people + 1.0).min(self.people_max as f32);
+                        self.revived += 1;
+                        self.citizens_home += 1;
+                        if let Some(t) = self.towers.get_mut(src) {
+                            t.revived += 1;
+                        }
+                        self.fx.push(Fx::Text { p: home + vec2(gen_range(-10.0, 10.0), -26.0), s: "+1".into(), ttl: 1.0, color: Color::new(0.5, 1.0, 0.7, 1.0) });
+                    }
+                }
+            }
+        } else {
+            self.door_timer = 0.0;
+        }
+        self.citizens.retain(|c| c.alive);
+    }
+
+    /// Fire giants throw fireballs at a citizen in range, otherwise at the longhouse if it is in range.
+    fn update_giants(&mut self, dt: f32) {
+        let home = self.field.home;
+        for zi in 0..self.zombies.len() {
+            let z = &mut self.zombies[zi];
+            if !z.alive || z.kind != ZKind::Giant {
+                continue;
+            }
+            z.throw_cd -= dt;
+            if z.throw_cd > 0.0 {
+                continue;
+            }
+            // Once it stands at the longhouse it fights there directly; fireballs then only go at citizens.
+            let (pos, strength, at_house_already) = (z.pos, z.strength, z.attacking);
+            let range = giant_range(strength);
+            let citizen = self
+                .citizens
+                .iter()
+                .filter(|c| c.alive && c.pos.distance(pos) <= range)
+                .min_by(|a, b| a.pos.distance(pos).partial_cmp(&b.pos.distance(pos)).unwrap())
+                .map(|c| c.pos);
+            let target = match citizen {
+                Some(p) => Some((p, false)),
+                None if !at_house_already && pos.distance(home) <= range => Some((home, true)),
+                None => None,
+            };
+            let z = &mut self.zombies[zi];
+            if let Some((to, at_house)) = target {
+                z.throw_cd = FIREBALL_COOLDOWN;
+                let dur = (pos.distance(to) / 160.0).max(0.3);
+                self.fireballs.push(Fireball { from: pos, to, t: 0.0, dur, strength, at_house });
+                self.fireballs_thrown += 1;
+                self.sfx.push(Sfx::Flame);
+            } else {
+                z.throw_cd = 0.5;
+            }
+        }
+        // Fireballs fly and burst.
+        let mut landed = Vec::new();
+        for (i, f) in self.fireballs.iter_mut().enumerate() {
+            f.t += dt;
+            if f.t >= f.dur {
+                landed.push(i);
+            }
+        }
+        for &i in landed.iter().rev() {
+            let f = self.fireballs.remove(i);
+            self.fx.push(Fx::Boom { p: f.to, r: 4.0, ttl: 0.45, max: 22.0 + 6.0 * f.strength as f32 });
+            self.fx.push(Fx::Scorch { p: f.to, r: 10.0, ttl: 10.0 });
+            self.sfx.push(Sfx::Boom);
+            if f.at_house {
+                let n = fireball_people(f.strength);
+                self.people -= n;
+                self.score = (self.score - person_penalty(self.level) * n as i64).max(0);
+                self.fx.push(Fx::Text { p: home - vec2(0.0, 30.0), s: format!("-{n:.0} fire!"), ttl: 1.2, color: Color::new(1.0, 0.45, 0.1, 1.0) });
+            }
+            // Citizens caught in the burst die.
+            for c in self.citizens.iter_mut().filter(|c| c.alive && c.pos.distance(f.to) < 16.0) {
+                c.alive = false;
+                self.citizens_lost += 1;
+                self.fx.push(Fx::Text { p: c.pos - vec2(0.0, 12.0), s: "citizen burned!".into(), ttl: 1.2, color: Color::new(1.0, 0.45, 0.1, 1.0) });
+            }
+        }
+    }
+
     /// Running upgrades, healing huts and block building.
     fn update_works(&mut self, dt: f32) {
         let home = self.field.home;
+        // Overcrowding only lasts while the longhouse is really full: as soon as there is room
+        // again (people died, or a new block), the huts work normally.
+        if self.people_now() < self.people_max {
+            for t in self.towers.iter_mut() {
+                t.overcrowded = false;
+            }
+        }
         for ti in 0..self.towers.len() {
             let t = &mut self.towers[ti];
             if t.upgrading > 0.0 {
@@ -196,41 +609,80 @@ impl Game {
                 }
                 continue;
             }
-            if t.kind != TowerKind::Heal {
+            if !is_hut(t.kind) {
+                continue;
+            }
+            if t.kind == TowerKind::Barracks {
+                // Barracks: a new soldier every interval, at most a few out at once.
+                let out = self.soldiers.iter().filter(|s| s.alive && s.src == ti).count();
+                let t = &mut self.towers[ti];
+                if out >= SOLDIERS_PER_HUT {
+                    t.heal_t = t.heal_t.max(0.5);
+                    continue;
+                }
+                t.heal_t -= dt;
+                if t.heal_t > 0.0 {
+                    continue;
+                }
+                t.heal_t += soldier_interval(t.level);
+                // Bigger barracks (further from the longhouse) train stronger soldiers.
+                let (from, strength) = (t.pos, t.size);
+                let a = gen_range(0.0, std::f32::consts::TAU);
+                let id = self.next_id;
+                self.next_id += 1;
+                let hp = SOLDIER_HP * strength;
+                self.soldiers.push(Soldier {
+                    pos: from + vec2(a.cos(), a.sin()) * (build_radius(strength) + 6.0),
+                    hp,
+                    max_hp: hp,
+                    dps: SOLDIER_DMG * strength,
+                    escorting: 0,
+                    alive: true,
+                    src: ti,
+                    home: from + vec2(a.cos(), a.sin()) * (build_radius(strength) + 10.0),
+                    phase: gen_range(0.0, 6.28),
+                    angle: a,
+                    stopped: false,
+                    cooldown: 0.0,
+                    id,
+                });
+                self.sfx.push(Sfx::Build);
                 continue;
             }
             t.heal_t -= dt;
             if t.heal_t > 0.0 {
                 continue;
             }
-            t.heal_t += heal_interval(t.level);
+            // Bigger huts (further from the longhouse) revive people faster.
+            t.heal_t += heal_interval(t.level) / t.size;
             let from = t.pos;
-            let full = self.people >= self.people_max as f32 - 0.001;
-            if !t.overcrowded && !full {
-                // A new person in the longhouse.
-                self.people = (self.people + 1.0).min(self.people_max as f32);
-                t.revived += 1;
-                self.revived += 1;
-                self.fx.push(Fx::Heal { a: from, b: home, ttl: 0.6 });
-                self.fx.push(Fx::Text { p: home + vec2(gen_range(-10.0, 10.0), -26.0), s: "+1".into(), ttl: 1.0, color: Color::new(0.5, 1.0, 0.7, 1.0) });
+            let reach = build_radius(t.size) + 4.0;
+            if !t.overcrowded {
+                // A revived person steps out of the hut and walks to the longhouse.
+                let heading = (home - from).to_angle();
+                let id = self.next_id;
+                self.next_id += 1;
+                self.citizens.push(Citizen {
+                    id,
+                    escort: 0,
+                    pos: from + vec2(heading.cos(), heading.sin()) * reach,
+                    heading,
+                    turn: 0.0,
+                    stopped: false,
+                    hp: 1.0,
+                    at_door: false,
+                    alive: true,
+                    src: ti,
+                    phase: gen_range(0.0, 6.28),
+                });
                 self.sfx.push(Sfx::Heal);
             } else {
-                // One too many: the longhouse is overcrowded and it goes the other way.
-                if !t.overcrowded {
-                    t.overcrowded = true;
-                    self.fx.push(Fx::Text {
-                        p: home - vec2(0.0, 56.0),
-                        s: "Longhouse overcrowded! Build a new block (B) or sell the hut".into(),
-                        ttl: 3.0,
-                        color: Color::new(1.0, 0.6, 0.2, 1.0),
-                    });
-                }
-                self.people -= 1.0;
-                self.score = (self.score - person_penalty(self.level)).max(0);
-                self.fx.push(Fx::Text { p: home + vec2(gen_range(-10.0, 10.0), -26.0), s: "-1 crowded".into(), ttl: 1.0, color: Color::new(1.0, 0.55, 0.2, 1.0) });
-                self.sfx.push(Sfx::Leak);
+                // Overcrowded: it goes the other way, the longhouse loses a person.
+                self.lose_crowded_person();
             }
         }
+        self.update_citizens(dt);
+        self.update_soldiers(dt);
         if self.block_build > 0.0 {
             self.block_build -= dt;
             if self.block_build <= 0.0 {
@@ -263,6 +715,22 @@ impl Game {
                 z.burn_src -= 1;
             }
         }
+        // Citizens still walk home; their hut link moves with the list.
+        for c in self.citizens.iter_mut() {
+            if c.src == i {
+                c.src = usize::MAX;
+            } else if c.src != usize::MAX && c.src > i {
+                c.src -= 1;
+            }
+        }
+        // Soldiers stay in the field (they can't be sold), only their barracks link moves.
+        for s in self.soldiers.iter_mut() {
+            if s.src == i {
+                s.src = usize::MAX;
+            } else if s.src != usize::MAX && s.src > i {
+                s.src -= 1;
+            }
+        }
         r
     }
 
@@ -279,7 +747,12 @@ impl Game {
             self.money += wave_bonus(w);
         }
         self.wave += 1;
-        let (plan, interval) = wave_plan(self.wave, self.diff);
+        let (mut plan, interval) = wave_plan(self.wave, self.diff);
+        // The fire giant: sometimes, in the last three waves, near the end of the wave.
+        if self.wave + 3 > WAVES_PER_LEVEL && gen_range(0.0, 1.0) < GIANT_CHANCE {
+            let at = plan.len().saturating_sub(2);
+            plan.insert(at, ZKind::Giant);
+        }
         let hm = hp_mult(self.level, self.wave, self.diff);
         let np = self.field.paths.len().max(1);
         let offset = self.queue.last().map(|q| q.0).unwrap_or(0.0);
@@ -392,7 +865,12 @@ impl Game {
         }
         // Higher map levels bring escalated draugr: bigger and tougher, not faster.
         let tier = escalation(self.level, wave);
-        let hp = s.hp * hm * tier_hp(tier);
+        // Fire giants come in three strengths: later waves can bring stronger ones.
+        let strength = if kind == ZKind::Giant { (1 + gen_range(0, wave.saturating_sub(7).clamp(1, 3) as i32)).clamp(1, 3) as u8 } else { 0 };
+        let hp = s.hp * hm * tier_hp(tier) * if strength > 0 { giant_hp(strength) } else { 1.0 };
+        if kind == ZKind::Giant {
+            self.sfx.push(Sfx::Growl);
+        }
         let p = &self.field.paths[path];
         let (mut pos, mut dir) = (p.pos_at(0.0), p.dir_at(0.0));
         let own_path = if kind == ZKind::Wolf {
@@ -473,6 +951,10 @@ impl Game {
             own_path,
             wave,
             tier,
+            strength,
+            throw_cd: 2.0,
+            prey: 0,
+            lost_way: false,
         });
     }
 
@@ -543,6 +1025,8 @@ impl Game {
         let rate_mult = difficulty(self.diff).kill_rate;
         let mut killed = 0.0f32;
         let mut arrived = 0;
+        // Citizens walking alone are prey for ghost wolves.
+        let prey: Vec<(u32, Vec2)> = self.citizens.iter().filter(|c| c.alive && !c.at_door && c.escort == 0).map(|c| (c.id, c.pos)).collect();
         for z in self.zombies.iter_mut() {
             if !z.alive {
                 continue;
@@ -555,6 +1039,32 @@ impl Game {
                 z.dir = (home - z.pos).normalize_or_zero();
                 killed += kill_rate(z.radius(), z.speed) * rate_mult * dt;
                 continue;
+            }
+            if z.kind == ZKind::Wolf {
+                // A ghost wolf goes after an unguarded citizen nearby, then finds a new prowl route.
+                if z.prey == 0 {
+                    if let Some(c) = prey.iter().filter(|c| c.1.distance(z.pos) < WOLF_HUNT_RANGE).min_by(|a, b| a.1.distance(z.pos).partial_cmp(&b.1.distance(z.pos)).unwrap()) {
+                        z.prey = c.0;
+                    }
+                }
+                if z.prey != 0 {
+                    match prey.iter().find(|c| c.0 == z.prey) {
+                        Some(&(_, cpos)) => {
+                            // Following its prey only a little faster than a citizen walks, so the
+                            // player has time to send a soldier or stop the citizen behind a gun.
+                            let d = cpos - z.pos;
+                            if d.length() > 1.0 {
+                                z.dir = d.normalize();
+                                z.pos += z.dir * (WOLF_CHASE_SPEED * dt).min(d.length());
+                            }
+                            continue;
+                        }
+                        None => {
+                            z.prey = 0;
+                            z.lost_way = true;
+                        }
+                    }
+                }
             }
             z.dist += z.speed * dt;
             if z.flying {
@@ -583,6 +1093,16 @@ impl Game {
                 let back = (-dir).to_angle() + gen_range(-0.9, 0.9);
                 z.base_pos = home + vec2(back.cos(), back.sin()) * gen_range(20.0, 30.0);
                 arrived += 1;
+            }
+        }
+        // Wolves that finished (or lost) a hunt prowl on from where they are.
+        for zi in 0..self.zombies.len() {
+            if self.zombies[zi].lost_way && self.zombies[zi].alive {
+                let route = self.wolf_route(self.zombies[zi].pos);
+                let z = &mut self.zombies[zi];
+                z.own_path = Some(route);
+                z.dist = 0.0;
+                z.lost_way = false;
             }
         }
         // Bosses growl every few seconds while they live.
@@ -626,6 +1146,7 @@ impl Game {
         }
         self.update_works(dt);
         self.update_auto_wave(dt);
+        self.update_giants(dt);
         self.fire_guns(dt);
         // Shells fly and explode.
         let mut landed = Vec::new();
@@ -690,7 +1211,7 @@ impl Game {
         for ti in 0..self.towers.len() {
             let (kind, pos, level) = (self.towers[ti].kind, self.towers[ti].pos, self.towers[ti].level);
             // Healing huts have no weapon; guns being upgraded don't fire.
-            if kind == TowerKind::Heal || self.towers[ti].upgrading > 0.0 {
+            if is_hut(kind) || self.towers[ti].upgrading > 0.0 {
                 continue;
             }
             let st = stats(kind, level);
@@ -705,7 +1226,8 @@ impl Game {
             let mut target: Option<usize> = None;
             let mut best = -1.0;
             for (zi, z) in self.zombies.iter().enumerate() {
-                if !z.alive || !can_hurt(kind, z.kind) {
+                // The player can tell a gun to ignore some kinds (default: any enemy).
+                if !z.alive || !can_hurt(kind, z.kind) || self.towers[ti].excluded.contains(&z.kind) {
                     continue;
                 }
                 let d = z.pos.distance(pos);
@@ -729,7 +1251,7 @@ impl Game {
             self.shots += 1;
             let dirn = (aim - pos).normalize_or_zero();
             match kind {
-                TowerKind::Heal => {}
+                TowerKind::Heal | TowerKind::Barracks => {}
                 TowerKind::Gatling => {
                     let muzzle = pos + dirn * 19.0;
                     self.fx.push(Fx::Flash { p: muzzle, angle: dirn.to_angle(), size: 7.0, ttl: 0.05 });

@@ -36,17 +36,17 @@
       "step": "upgrade time"
     },
     {
-      "detail": "hut revived a person in 10 s: true; with a full house it overcrowded and people went down (99, then 98): true; a new block ended it and raised room to 125: true",
+      "detail": "after 10 s a citizen walked from the hut (true) and went in after 15.3 s: true; with a full house it overcrowded and people went down (99, then 98): true; a new block ended it and raised room to 125: true",
       "passed": true,
       "step": "healing hut"
     },
     {
-      "detail": "undefended: wave 2 came by itself after 39 s, when every wave-1 draugr had reached the longhouse (true); defeated wave: wave 2 came 3.0 s later",
+      "detail": "undefended: wave 2 came by itself after 37 s, when every wave-1 draugr had reached the longhouse (true); defeated wave: wave 2 came 3.0 s later",
       "passed": true,
       "step": "auto waves"
     },
     {
-      "detail": "wolf ran off-road through 6 points at 46 px/s, reached the longhouse after 21 s and attacked 118° away from where it came in",
+      "detail": "wolf ran off-road through 6 points at 50 px/s, reached the longhouse after 22 s and attacked 155° away from where it came in",
       "passed": true,
       "step": "wolf"
     },
@@ -61,6 +61,21 @@
       "step": "escalations"
     },
     {
+      "detail": "click stopped the citizen (true) and it stood still for 2 s: true; click again: it walked 26 px towards the longhouse (true); a walker reaching a citizen on its street killed it: true after 3.2 s",
+      "passed": true,
+      "step": "citizens"
+    },
+    {
+      "detail": "wave 1 offers these kinds to pick: [Walker]; Gatling with walkers switched off killed 0, with \"any enemy\" killed 11",
+      "passed": true,
+      "step": "gun targets"
+    },
+    {
+      "detail": "fire giant strength 1 (range 90); it threw 1 fireball(s) and burned 1 citizen(s); ranges by strength: 90/130/170",
+      "passed": true,
+      "step": "fire giant"
+    },
+    {
       "detail": "cards shown the first time these appeared: [Walker]; game paused while the card was open: true",
       "passed": true,
       "step": "new enemy card"
@@ -71,7 +86,7 @@
       "step": "quest 3x3"
     },
     {
-      "detail": "H opened help: true; both tabs drawn (creatures and buildings): true; 8 creature kinds, 8 buildable kinds listed",
+      "detail": "H opened help: true; both tabs drawn (creatures and buildings): true; 9 creature kinds, 8 buildable kinds listed",
       "passed": true,
       "step": "help"
     },

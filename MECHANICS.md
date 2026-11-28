@@ -46,6 +46,47 @@ Upgrade price from level L = base cost × (0.5 + 0.25·L), rounded to 5. Selling
 
 | 7 Eir's Healing Hut (round 6) | 110 (medium) | – | – | – | – | no weapon: revives 1 person in the longhouse every 10 s (level 1), 9, 8, 7, 6, 5 s (level 6) |
 
+| 8 Einherjar Barracks (round 16) | 130 | soldiers: 12 per arrow | 1 / 0.8 s | 75 | – | no gun: sends soldiers (see below) |
+
+## Round 17 (person's requests) — version 0.4.0
+- **Realms** (overall levels, by map number): map 1 Midgard (guns 1–6), map 2 Ragnarök (+ Healing Hut), map 3 and later
+  Valhalla (+ Barracks). Locked cards show a padlock; building a locked kind is refused. A banner at the start of map 2 / 3
+  announces the unlock. (Interpreted "level" as the map number.)
+- **Name box**: typed characters are thrown away while no text box is open, and the buffer is emptied when the high-score
+  name box opens.
+- **Overcrowding fix**: see "Healing hut, overcrowding and new blocks".
+
+## Round 16 (person's requests) — version 0.4.0
+- **Hut size**: size = 1 + distance to the longhouse ÷ distance from the longhouse to the map edge in the same direction
+  (1.0 … 2.0). Footprint radius 15 + 16.5 × (size − 1) px. Healing hut interval = normal interval ÷ size.
+- **Barracks**: a soldier every 13 − level s (12 … 7 s), at most 3 out per barracks. Soldier: speed 30 px/s, health
+  40 × size, arrows 12 × size damage every 0.8 s at the nearest ground enemy within 75 px (not flyers, ants or iron draugr);
+  enemies touching a soldier do 10 × (their size ÷ 9) damage/s. A soldier claims the nearest unescorted walking citizen,
+  walks beside it (citizen can't be hurt while its soldier is within 18 px), and both are gone when the citizen reaches the
+  door. Clicking a soldier (within 11 px) toggles stop/go; a stopped soldier holds its spot and keeps shooting. Selling a
+  barracks keeps its soldiers. Numbers estimated.
+- **Wolves hunt citizens**: a ghost wolf (not yet at the longhouse) picks the nearest unescorted walking citizen within
+  110 px and follows it at 27 px/s (citizens walk 20 px/s); its touch kills in 0.3 s (others 0.6 s). Afterwards it prowls
+  on along a new route from where it is. Numbers estimated.
+
+## Round 15 (person's requests) — version 0.4.0
+- **Gun targets**: each gun has a list of ignored kinds (empty = "any enemy", the default). The selected gun's panel shows
+  the kinds of the current wave (plan + queued + on the map; wave 1's before the first wave) that the gun can hurt;
+  clicking one toggles it, "Any enemy" clears the list. Saved with the game.
+- **Citizens**: a healing hut no longer adds a person directly. Every interval (10 s → 5 s) a citizen steps out and walks
+  at 20 px/s towards the longhouse; its direction drifts randomly (turn rate ±2.5/s², clamped ±0.9 rad, steering 2 rad/s
+  back towards the house). Touching any ground enemy for 0.6 s kills it. Click (within 11 px) toggles stop / go. Within
+  30 px of the longhouse it waits at the door; one citizen goes in every 1.5 s (+1 person, or overcrowding if full).
+  Numbers estimated.
+- **Muspel fire giant** (end boss): in each of waves 8–10 a 50 % chance that one comes near the end of the wave. Health 900,
+  speed 18, size 17, reward $120, 400 points × level. Strength: wave 8 → 1, wave 9 → 1–2, wave 10 → 1–3 (random).
+  Strength 1/2/3: throwing range 90/130/170 px, health ×1/×1.6/×2.3, a fireball on the longhouse kills 2/3/4 people.
+  A fireball every 3 s at the nearest citizen in range, else at the longhouse if in range (not once the giant stands
+  at the longhouse — then it attacks directly); citizens within 16 px of the burst die. Fireballs fly at 160 px/s.
+  Every weapon hurts it. Numbers estimated.
+- Balance (simulated player, specialists near the longhouse): Lukewarm wins maps 1–8; Grim wins 1–5 (map 5 with 21 of
+  300 people left) and loses map 8; Death March survives map 1 only.
+
 ## Round 12 (person's requests)
 - **Sound button** in the in-game top bar (speaker picture: waves = on, red ✗ = off; hover shows a hint). M still works.
 - **Resizable window**: everything is drawn into a fixed 1280×800 picture and scaled to fit the window (keeping its
@@ -116,9 +157,10 @@ A gold ring and the seconds left show on the gun; another upgrade can't be start
 
 ## Healing hut, overcrowding and new blocks (person's request, round 6; prices estimated)
 - Each hut revives one person per interval while the longhouse has room.
-- If a revive would make one person too many (e.g. the 101st of 100), the hut flips to "overcrowded": from then on every
-  interval it costs one person (−5 × level points each) — "it goes in the opposite direction" — until the hut is sold or a
-  new block is built.
+- If a citizen arrives while the longhouse is full (people shown = room, e.g. 100 of 100), the house is overcrowded: that
+  citizen costs one person (−5 × level points) and the hut is marked "overcrowded" (it then costs a person per interval
+  instead of sending citizens). **Round 17 fix:** the mark is cleared every frame in which the longhouse has room
+  (people shown < room), so a hut is never shown overcrowded while there is space.
 - New block ("enlarge the centre"): click the longhouse or press B. Cost 100 + 50 × blocks already built $, takes 5 s,
   adds room for 25 people and ends overcrowding of all huts. Built blocks appear around the longhouse.
 
@@ -200,7 +242,7 @@ Speed varies ±10 % per zombie. Health × 1.12^(wave−1) × (1 + 0.25·(level�
 ## Controls (estimated)
 | Input | Action |
 |---|---|
-| 1 / 2 / 3 / 4 / 5 / 6 / 7 or click a card | choose Gatling / Railgun / Howitzer / Tesla / Flamethrower / Heimdall Flak / Healing Hut |
+| 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 or click a card | choose Gatling / Railgun / Howitzer / Tesla / Flamethrower / Heimdall Flak / Healing Hut (map 2+) / Barracks (map 3+) |
 | Click the longhouse / B | longhouse panel / build a new block |
 | Left click on map | build chosen gun, or select a gun |
 | Right click / Esc | stop building, deselect |

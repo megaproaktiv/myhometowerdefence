@@ -71,6 +71,9 @@ pub enum Action {
     Continue,
     /// Close the "new enemy" card.
     ClosePopup,
+    /// The selected gun: ignore / stop ignoring this enemy kind, or shoot at any enemy again.
+    ToggleTarget(ZKind),
+    TargetAny,
     /// Point the next map in compass direction 0..8.
     Dir(usize),
     /// Start defending the previewed map.
@@ -274,6 +277,8 @@ impl App {
             persist::delete(); // the run is over, nothing to continue
         }
         if highscore::qualifies(&self.highscores, g.score) {
+            // Start the name box with an empty keyboard buffer: nothing typed earlier may show up.
+            while get_char_pressed().is_some() {}
             self.name_entry = true;
             self.name_typed = if self.mode == Mode::Normal { highscore::last_name() } else { String::new() };
         }
@@ -438,6 +443,12 @@ impl App {
     pub fn apply(&mut self, a: Action) {
         match a {
             Action::Choose(k) => {
+                let level = self.game.as_ref().map(|g| g.level).unwrap_or(1);
+                if level < unlock_level(k) {
+                    let l = unlock_level(k);
+                    self.flash(&format!("{} unlocks in {} (map {l})", base(k).name, realm_name(l)));
+                    return;
+                }
                 self.place_kind = Some(k);
                 self.selected = None;
                 self.house_selected = false;
@@ -512,10 +523,22 @@ impl App {
                         }
                         Err(e) => note = Some(e.to_string()),
                     }
+                } else if g.toggle_citizen(p) {
+                    // Clicked a walking citizen: it stops, or goes again.
                 } else {
                     self.selected = g.tower_at(p);
                     // Clicking the longhouse shows its people and the "new block" button.
                     self.house_selected = self.selected.is_none() && p.distance(g.field.home) < 32.0;
+                }
+            }
+            Action::ToggleTarget(k) => {
+                if let Some(i) = self.selected {
+                    g.toggle_target(i, k);
+                }
+            }
+            Action::TargetAny => {
+                if let Some(i) = self.selected {
+                    g.target_any(i);
                 }
             }
             Action::BuildBlock => {
@@ -625,7 +648,8 @@ impl App {
             (KeyCode::Key5, Action::Choose(TowerKind::Flame)),
             (KeyCode::Key6, Action::Choose(TowerKind::Flak)),
             (KeyCode::Key7, Action::Choose(TowerKind::Heal)),
-            (KeyCode::B, Action::BuildBlock),
+            (KeyCode::Key8, Action::Choose(TowerKind::Barracks)),
+            (KeyCode::B,Action::BuildBlock),
             (KeyCode::Escape, Action::Cancel),
             (KeyCode::U, Action::Upgrade),
             (KeyCode::S, Action::Sell),
@@ -747,11 +771,15 @@ fn setup_screenshot(app: &mut App, osm_file: Option<(String, f64, f64)>) {
         g.level = l;
     }
     g.money = 2000;
-    let spots = spots_near_route(g, 6);
+    let spots = spots_near_route(g, 7);
+    // The picture shows every building, so huts are allowed here whatever the map number.
+    let real_level = g.level;
+    g.level = g.level.max(3);
     for (i, s) in spots.iter().enumerate() {
-        let order = [TowerKind::Gatling, TowerKind::Flak, TowerKind::Heal, TowerKind::Cannon, TowerKind::Flame, TowerKind::Mortar];
+        let order = [TowerKind::Gatling, TowerKind::Flak, TowerKind::Heal, TowerKind::Cannon, TowerKind::Flame, TowerKind::Mortar, TowerKind::Barracks];
         let _ = g.place(order[i % order.len()], *s);
     }
+    g.level = real_level;
     // Some guns already upgraded (as if done earlier in the game).
     for (i, t) in g.towers.iter_mut().enumerate() {
         t.level = 1 + (i % 3) as u8;
@@ -761,6 +789,10 @@ fn setup_screenshot(app: &mut App, osm_file: Option<(String, f64, f64)>) {
     g.start_next_wave();
     // A ghost wolf on the prowl, so the picture shows one.
     g.queue.push((22.5, ZKind::Wolf, 1, 10.0, 2));
+    // Developer option: a fire giant in the picture.
+    if std::env::var("MHTD_GIANT").is_ok() {
+        g.queue.push((19.0, ZKind::Giant, 0, 4.0, WAVES_PER_LEVEL));
+    }
     g.queue.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
     // Long enough that wave 2's first flying draugr is in the air.
     for _ in 0..(60 * 24) {
@@ -768,7 +800,7 @@ fn setup_screenshot(app: &mut App, osm_file: Option<(String, f64, f64)>) {
     }
     // Show an upgrade in progress on the first gun.
     g.money += 300;
-    let pick = g.towers.iter().position(|t| t.level == 3 && t.kind != TowerKind::Heal).unwrap_or(0);
+    let pick = g.towers.iter().position(|t| t.level == 3 && !is_hut(t.kind)).unwrap_or(0);
     let _ = g.upgrade(pick);
     g.fx.retain(|f| !matches!(f, game::Fx::Text { .. }));
     g.sfx.clear();
@@ -880,6 +912,12 @@ async fn main() {
         app.poll(dt);
         if app.name_entry && mode == Mode::Normal {
             app.read_name();
+        } else if app.screen != Screen::Title {
+            // No text box open: throw away typed characters (keys used during play, like W or 1-8),
+            // so they don't pour into the name box at the end of the game.
+            while get_char_pressed().is_some() {
+                app.chars_seen = true;
+            }
         }
         let mut actions = if mode == Mode::Normal { app.keyboard_actions() } else { Vec::new() };
         if app.help.is_some() {

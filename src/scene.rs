@@ -258,25 +258,42 @@ impl App {
         }
         for (i, t) in g.towers.iter().enumerate() {
             let p = t.pos + o;
-            draw_gun(t.kind, p, t.angle, t.level, t.recoil, t.cooldown <= 0.05, self.time);
+            let hut = is_hut(t.kind);
+            let rr = 19.0 * if hut { t.size } else { 1.0 };
+            if hut {
+                draw_hut(t.kind, p, t.size, t.level, self.time);
+            } else {
+                draw_gun(t.kind, p, t.angle, t.level, t.recoil, t.cooldown <= 0.05, self.time);
+            }
             if t.upgrading > 0.0 {
                 // Upgrade in progress: dimmed gun, a filling gold ring and the seconds left.
                 let k = 1.0 - t.upgrading / t.upgrade_total.max(0.01);
-                draw_circle(p.x, p.y, 17.0, Color::new(0.0, 0.0, 0.0, 0.45));
-                arc(p, 19.0, 1.0, 1.0, Color::new(0.2, 0.2, 0.2, 0.9), 3.0);
-                arc(p, 19.0, 0.0, k, RUNE_GOLD, 3.0);
+                draw_circle(p.x, p.y, rr - 2.0, Color::new(0.0, 0.0, 0.0, 0.45));
+                arc(p, rr, 1.0, 1.0, Color::new(0.2, 0.2, 0.2, 0.9), 3.0);
+                arc(p, rr, 0.0, k, RUNE_GOLD, 3.0);
                 text_c(&format!("{:.1}s", t.upgrading), p.x, p.y + 5.0, 13, RUNE_GOLD);
-            } else if t.kind == TowerKind::Heal {
-                let k = 1.0 - t.heal_t / heal_interval(t.level);
-                let c = if t.overcrowded { Color::new(1.0, 0.55, 0.2, 1.0) } else { Color::new(0.5, 1.0, 0.7, 1.0) };
-                arc(p, 19.0, 0.0, k, with_alpha(c, 0.8), 2.0);
+            } else if hut {
+                let k = 1.0 - t.heal_t / g.hut_interval(i);
+                let c = if t.overcrowded {
+                    Color::new(1.0, 0.55, 0.2, 1.0)
+                } else if t.kind == TowerKind::Barracks {
+                    Color::new(1.0, 0.6, 0.45, 1.0)
+                } else {
+                    Color::new(0.5, 1.0, 0.7, 1.0)
+                };
+                arc(p, rr, 0.0, k, with_alpha(c, 0.8), 2.0);
                 if t.overcrowded {
                     let pulse = 0.5 + 0.5 * (self.time * 8.0).sin();
                     draw_circle(p.x + 12.0, p.y - 12.0, 6.0, Color::new(1.0, 0.5, 0.1, 0.6 + 0.4 * pulse));
                     text_c("!", p.x + 12.0, p.y - 7.5, 13, BLACK);
                 }
             }
-            if self.selected == Some(i) {
+            if self.selected == Some(i) && hut {
+                if t.kind == TowerKind::Barracks {
+                    draw_circle_lines(p.x, p.y, SOLDIER_RANGE, 1.0, with_alpha(NEON, 0.35));
+                }
+                draw_poly_lines(p.x, p.y, 8, rr, 22.5, 2.0, YELLOW);
+            } else if self.selected == Some(i) {
                 let st = stats(t.kind, t.level);
                 draw_circle(p.x, p.y, st.range, with_alpha(NEON, 0.05));
                 draw_circle_lines(p.x, p.y, st.range, 1.5, with_alpha(NEON, 0.7));
@@ -286,8 +303,32 @@ impl App {
                 draw_poly_lines(p.x, p.y, 8, 19.0, 22.5, 2.0, YELLOW);
             }
         }
+        // Fire giants' throwing range, so citizens can be kept out of it.
+        for z in g.zombies.iter().filter(|z| z.alive && z.kind == ZKind::Giant) {
+            let p = z.pos + o;
+            let range = giant_range(z.strength);
+            draw_circle(p.x, p.y, range, Color::new(1.0, 0.35, 0.05, 0.05));
+            draw_circle_lines(p.x, p.y, range, 1.5, Color::new(1.0, 0.45, 0.1, 0.45));
+        }
         for z in g.zombies.iter().filter(|z| !z.flying) {
             draw_draugr(z, o);
+        }
+        // Citizens walking from healing huts to the longhouse.
+        for c in &g.citizens {
+            draw_citizen(c, o, self.time);
+        }
+        // Soldiers from the barracks, with a faint line to the citizen they guard.
+        for s in g.soldiers.iter().filter(|s| s.alive) {
+            if s.escorting != 0 && !s.stopped {
+                if let Some(c) = g.citizens.iter().find(|c| c.id == s.escorting && c.alive) {
+                    let a = s.pos + o;
+                    let b = c.pos + o;
+                    draw_line(a.x, a.y, b.x, b.y, 1.0, Color::new(1.0, 0.7, 0.4, 0.35));
+                }
+            }
+            let mut sp = s.clone();
+            sp.pos += o;
+            draw_soldier(&sp, self.time);
         }
         for s in &g.shells {
             let k = (s.t / s.dur).clamp(0.0, 1.0);
@@ -382,6 +423,23 @@ impl App {
         for z in g.zombies.iter().filter(|z| z.flying) {
             draw_draugr(z, o);
         }
+        // Fireballs arc through the air with a smoky tail.
+        for f in &g.fireballs {
+            let k = (f.t / f.dur).clamp(0.0, 1.0);
+            let ground = f.from.lerp(f.to, k) + o;
+            let h = 40.0 * 4.0 * k * (1.0 - k);
+            draw_circle(ground.x, ground.y, 4.0, Color::new(0.0, 0.0, 0.0, 0.3));
+            let p = ground - vec2(0.0, h);
+            let back = (f.to - f.from).normalize_or_zero();
+            for i in 1..5 {
+                let q = p - back * (i as f32 * 5.0) + vec2(0.0, i as f32 * 1.5);
+                draw_circle(q.x, q.y, 5.0 - i as f32 * 0.8, Color::new(0.4, 0.3, 0.3, 0.35 - i as f32 * 0.06));
+            }
+            let size = 4.0 + f.strength as f32 * 1.5;
+            draw_circle(p.x, p.y, size * 1.8, Color::new(1.0, 0.4, 0.05, 0.3));
+            draw_circle(p.x, p.y, size, Color::new(1.0, 0.6, 0.1, 1.0));
+            draw_circle(p.x, p.y, size * 0.5, Color::new(1.0, 0.95, 0.6, 1.0));
+        }
         for f in &g.fx {
             if let game::Fx::Heal { a, b, ttl } = f {
                 // A ribbon of green light carrying a revived person to the longhouse.
@@ -411,17 +469,64 @@ impl App {
         if let Some(k) = self.place_kind {
             let m = self.mouse;
             if m.x < MAP_W && m.y > TOP && m.y < TOP + MAP_H {
-                let ok = g.can_place(m - o);
-                let st = stats(k, 1);
+                let ok = g.can_place_kind(k, m - o);
                 let c = if ok.is_ok() { Color::new(0.4, 1.0, 0.6, 1.0) } else { NEON_RED };
-                draw_circle(m.x, m.y, st.range, with_alpha(c, 0.07));
-                draw_circle_lines(m.x, m.y, st.range, 1.5, with_alpha(c, 0.6));
-                draw_gun(k, m, -1.57, 1, 0.0, true, self.time);
-                draw_poly_lines(m.x, m.y, 8, 18.0, 22.5, 2.0, c);
-                if let Err(e) = ok {
-                    text_c(e, m.x, m.y - TOWER_RADIUS - 10.0, 14, c);
+                if is_hut(k) {
+                    // Huts: drawn at the size they would have here, with that size as a label.
+                    let sz = g.hut_size(m - o);
+                    if k == TowerKind::Barracks {
+                        draw_circle_lines(m.x, m.y, SOLDIER_RANGE, 1.0, with_alpha(c, 0.35));
+                    }
+                    draw_hut(k, m, sz, 1, self.time);
+                    draw_poly_lines(m.x, m.y, 8, 18.0 * sz, 22.5, 2.0, c);
+                    let what = if k == TowerKind::Barracks {
+                        format!("size {:.0} % · soldiers {:.0} hp", sz * 100.0, SOLDIER_HP * sz)
+                    } else {
+                        format!("size {:.0} % · 1 person / {:.1} s", sz * 100.0, heal_interval(1) / sz)
+                    };
+                    text_c(&what, m.x, m.y + 18.0 * sz + 16.0, 13, c);
+                    if let Err(e) = ok {
+                        text_c(e, m.x, m.y - build_radius(sz) - 10.0, 14, c);
+                    }
+                } else {
+                    let st = stats(k, 1);
+                    draw_circle(m.x, m.y, st.range, with_alpha(c, 0.07));
+                    draw_circle_lines(m.x, m.y, st.range, 1.5, with_alpha(c, 0.6));
+                    draw_gun(k, m, -1.57, 1, 0.0, true, self.time);
+                    draw_poly_lines(m.x, m.y, 8, 18.0, 22.5, 2.0, c);
+                    if let Err(e) = ok {
+                        text_c(e, m.x, m.y - TOWER_RADIUS - 10.0, 14, c);
+                    }
                 }
             }
         }
+    }
+}
+
+/// A citizen: a small villager. Walking: green arrow; stopped by the player: red pause sign;
+/// being attacked: flashes red; waiting at the longhouse door: just stands there.
+pub fn draw_citizen(c: &Citizen, o: Vec2, time: f32) {
+    let p = c.pos + o;
+    let bob = if c.stopped || c.at_door { 0.0 } else { (c.phase).sin() * 0.8 };
+    draw_circle(p.x + 1.5, p.y + 2.0, 4.5, Color::new(0.0, 0.0, 0.0, 0.3));
+    // Body (tunic) and head.
+    let hurt = c.hp < 0.99;
+    let tunic = if hurt && (time * 12.0).sin() > 0.0 { Color::new(1.0, 0.2, 0.2, 1.0) } else { Color::new(0.25, 0.55, 0.85, 1.0) };
+    draw_circle(p.x, p.y + bob, 4.2, Color::new(0.05, 0.05, 0.05, 1.0));
+    draw_circle(p.x, p.y + bob, 3.5, tunic);
+    draw_circle(p.x, p.y - 4.0 + bob, 2.4, Color::new(0.95, 0.8, 0.65, 1.0));
+    if c.at_door {
+        return;
+    }
+    // Marker above: green arrow when walking, red pause bars when stopped.
+    let m = p - vec2(0.0, 12.0);
+    if c.stopped {
+        draw_circle(m.x, m.y, 5.5, Color::new(0.8, 0.1, 0.1, 0.95));
+        draw_rectangle(m.x - 2.6, m.y - 3.0, 1.8, 6.0, WHITE);
+        draw_rectangle(m.x + 0.8, m.y - 3.0, 1.8, 6.0, WHITE);
+    } else {
+        let d = vec2(c.heading.cos(), c.heading.sin());
+        let n = vec2(-d.y, d.x);
+        draw_triangle(m + d * 4.5, m - d * 3.0 + n * 3.5, m - d * 3.0 - n * 3.5, Color::new(0.3, 1.0, 0.5, 0.9));
     }
 }

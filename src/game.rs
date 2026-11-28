@@ -11,6 +11,12 @@ pub const MAX_LEVEL: u8 = 6; // level 1 + five upgrades
 pub const WAVES_PER_LEVEL: u32 = 10;
 pub const SELL_REFUND: f32 = 0.7;
 pub const TOWER_RADIUS: f32 = 15.0;
+
+/// Footprint radius of a building drawn `size` times as big (huts grow; guns are always 1.0).
+/// The drawing's outline is 16.5 px at size 1, so the extra size is added at that rate.
+pub fn build_radius(size: f32) -> f32 {
+    TOWER_RADIUS + 16.5 * (size - 1.0).max(0.0)
+}
 /// Half-angle of the flamethrower's fire cone (radians, 22°).
 pub const FLAME_CONE: f32 = 0.384;
 
@@ -25,10 +31,69 @@ pub enum TowerKind {
     Flak,
     /// Healing hut: no weapon; revives one person in the longhouse every few seconds.
     Heal,
+    /// Einherjar barracks: no weapon; sends out soldiers who escort citizens to the longhouse.
+    Barracks,
 }
 
-pub const ALL_KINDS: [TowerKind; 7] =
-    [TowerKind::Gatling, TowerKind::Cannon, TowerKind::Mortar, TowerKind::Tesla, TowerKind::Flame, TowerKind::Flak, TowerKind::Heal];
+pub const ALL_KINDS: [TowerKind; 8] = [
+    TowerKind::Gatling,
+    TowerKind::Cannon,
+    TowerKind::Mortar,
+    TowerKind::Tesla,
+    TowerKind::Flame,
+    TowerKind::Flak,
+    TowerKind::Heal,
+    TowerKind::Barracks,
+];
+
+/// Huts (healing hut, barracks) are buildings without a weapon; they grow with their distance from the longhouse.
+pub fn is_hut(k: TowerKind) -> bool {
+    matches!(k, TowerKind::Heal | TowerKind::Barracks)
+}
+
+/// Seconds between two soldiers from a barracks: 12 s at level 1 down to 7 s at level 6.
+pub fn soldier_interval(level: u8) -> f32 {
+    (13 - level.clamp(1, 6) as i32) as f32
+}
+
+/// A soldier from the Einherjar barracks: finds a citizen and escorts it to the longhouse, fighting
+/// enemies that come near. Strength (1-2) comes from the size of its barracks.
+#[derive(Clone)]
+pub struct Soldier {
+    pub pos: Vec2,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub dps: f32,
+    /// Id of the citizen it escorts (0 = still looking).
+    pub escorting: u32,
+    pub alive: bool,
+    /// Its barracks (index into towers) and the spot it waits at when there is nobody to escort.
+    pub src: usize,
+    pub home: Vec2,
+    pub phase: f32,
+    pub angle: f32,
+    /// Stopped by the player: holds its spot (e.g. on a street) and fights from there.
+    pub stopped: bool,
+    /// Seconds until its next arrow.
+    pub cooldown: f32,
+    pub id: u32,
+}
+
+pub const SOLDIER_SPEED: f32 = 30.0;
+pub const SOLDIER_HP: f32 = 40.0;
+/// Arrow damage (× strength) and seconds between arrows; soldiers shoot within this range.
+pub const SOLDIER_DMG: f32 = 12.0;
+pub const SOLDIER_RELOAD: f32 = 0.8;
+pub const SOLDIER_RANGE: f32 = 75.0;
+/// Damage per second an enemy touching a soldier does (× its size).
+pub const ENEMY_MELEE_DPS: f32 = 10.0;
+/// A barracks keeps at most this many soldiers out at once.
+pub const SOLDIERS_PER_HUT: usize = 3;
+/// Ghost wolves go after unguarded citizens within this distance, following them a little faster
+/// than a citizen walks, and eat them quickly when they catch them.
+pub const WOLF_HUNT_RANGE: f32 = 110.0;
+pub const WOLF_CHASE_SPEED: f32 = CITIZEN_SPEED * 1.35;
+pub const WOLF_BITE_TIME: f32 = 0.3;
 
 /// Seconds an upgrade from `level` to `level + 1` takes: 3 s for the first, 10 s for the last.
 pub fn upgrade_time(level: u8) -> f32 {
@@ -110,6 +175,35 @@ pub fn base(k: TowerKind) -> Base {
             color: Color::new(0.55, 1.0, 0.8, 1.0),
             ..b
         },
+        TowerKind::Barracks => Base {
+            name: "Einherjar Barracks",
+            blurb: "Soldiers escort citizens home",
+            cost: 130,
+            dmg: 0.0,
+            rate: 0.0,
+            range: 0.0,
+            color: Color::new(0.95, 0.4, 0.3, 1.0),
+            ..b
+        },
+    }
+}
+
+/// The three realms (overall levels) of a run, by map number: Midgard (map 1), Ragnarök (map 2,
+/// healing huts unlocked), Valhalla (map 3 on, barracks unlocked).
+pub fn realm_name(level: u32) -> &'static str {
+    match level {
+        0 | 1 => "Midgard",
+        2 => "Ragnarök",
+        _ => "Valhalla",
+    }
+}
+
+/// First map on which this building can be built.
+pub fn unlock_level(k: TowerKind) -> u32 {
+    match k {
+        TowerKind::Heal => 2,
+        TowerKind::Barracks => 3,
+        _ => 1,
     }
 }
 
@@ -192,7 +286,64 @@ pub struct Tower {
     pub heal_t: f32,
     pub overcrowded: bool,
     pub revived: u32,
+    /// Enemy kinds this gun has been told to ignore (empty = "any enemy", the default).
+    pub excluded: Vec<ZKind>,
+    /// Huts: size from the distance to the longhouse (1.0 next to it … 2.0 at the edge of the map).
+    pub size: f32,
 }
+
+/// A person revived by a healing hut, walking to the longhouse.
+pub struct Citizen {
+    /// Unique number (soldiers and wolves remember citizens by it).
+    pub id: u32,
+    /// Id of the soldier escorting it (0 = alone).
+    pub escort: u32,
+    pub pos: Vec2,
+    /// Current walking direction (wanders a little around the way to the longhouse).
+    pub heading: f32,
+    pub turn: f32,
+    /// Stopped by the player (click to stop / go again).
+    pub stopped: bool,
+    /// 1.0 = unhurt; enemies touching it bring it down to 0.
+    pub hp: f32,
+    /// Waiting at the longhouse door.
+    pub at_door: bool,
+    pub alive: bool,
+    /// The healing hut it came from (index into towers).
+    pub src: usize,
+    pub phase: f32,
+}
+
+pub const CITIZEN_SPEED: f32 = 20.0;
+/// Seconds between two citizens going in through the longhouse door.
+pub const DOOR_TIME: f32 = 1.5;
+/// Seconds of contact with an enemy that kill a citizen.
+pub const CITIZEN_HIT_TIME: f32 = 0.6;
+
+/// A fire giant's fireball, flying at a citizen or at the longhouse.
+pub struct Fireball {
+    pub from: Vec2,
+    pub to: Vec2,
+    pub t: f32,
+    pub dur: f32,
+    pub strength: u8,
+    pub at_house: bool,
+}
+
+/// Fire giant strength 1-3: throwing range, health factor, people killed by a fireball on the longhouse.
+pub fn giant_range(strength: u8) -> f32 {
+    [90.0, 130.0, 170.0][strength.clamp(1, 3) as usize - 1]
+}
+pub fn giant_hp(strength: u8) -> f32 {
+    [1.0, 1.6, 2.3][strength.clamp(1, 3) as usize - 1]
+}
+pub fn fireball_people(strength: u8) -> f32 {
+    1.0 + strength.clamp(1, 3) as f32
+}
+/// Seconds between two fireballs.
+pub const FIREBALL_COOLDOWN: f32 = 3.0;
+/// Chance that a fire giant comes in each of the last three waves.
+pub const GIANT_CHANCE: f32 = 0.5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ZKind {
@@ -208,9 +359,12 @@ pub enum ZKind {
     Ant,
     /// Iron draugr: armoured in metal; only the Tesla Spire's lightning can hurt it.
     Iron,
+    /// Muspel fire giant: end boss of the last three waves; throws fireballs at citizens and the longhouse.
+    Giant,
 }
 
-pub const ALL_ZKINDS: [ZKind; 8] = [ZKind::Walker, ZKind::Runner, ZKind::Brute, ZKind::Boss, ZKind::Flyer, ZKind::Wolf, ZKind::Ant, ZKind::Iron];
+pub const ALL_ZKINDS: [ZKind; 9] =
+    [ZKind::Walker, ZKind::Runner, ZKind::Brute, ZKind::Boss, ZKind::Flyer, ZKind::Wolf, ZKind::Ant, ZKind::Iron, ZKind::Giant];
 
 /// Can this gun hurt this kind of draugr? Flyers: only the flak. Ants: only the flamethrower.
 /// Iron draugr: only the Tesla Spire. Everything else: every weapon (not the healing hut).
@@ -219,7 +373,7 @@ pub fn can_hurt(t: TowerKind, z: ZKind) -> bool {
         ZKind::Flyer => t == TowerKind::Flak,
         ZKind::Ant => t == TowerKind::Flame,
         ZKind::Iron => t == TowerKind::Tesla,
-        _ => t != TowerKind::Heal,
+        _ => !is_hut(t),
     }
 }
 
@@ -239,6 +393,7 @@ pub fn zinfo(z: ZKind) -> (&'static str, &'static str, &'static str) {
         ZKind::Wolf => ("Ghost wolf", "Leaves the streets, attacks from another side.", "wave 3+"),
         ZKind::Ant => ("Grave ants", "Always a dozen at once, tiny and quick.", "wave 4+"),
         ZKind::Iron => ("Iron draugr", "Metal-plated: bullets and fire bounce off.", "wave 5+"),
+        ZKind::Giant => ("Muspel fire giant", "End boss: throws fireballs at citizens and the longhouse.", "waves 8-10, sometimes"),
     }
 }
 
@@ -250,6 +405,7 @@ pub fn first_wave(z: ZKind) -> u32 {
         ZKind::Runner | ZKind::Wolf => 3,
         ZKind::Brute | ZKind::Ant => 4,
         ZKind::Boss | ZKind::Iron => 5,
+        ZKind::Giant => 8,
     }
 }
 
@@ -276,6 +432,7 @@ pub fn zspec(k: ZKind) -> ZSpec {
         ZKind::Wolf => ZSpec { hp: 60.0, speed: 48.0, reward: 8, radius: 8.5 },
         ZKind::Ant => ZSpec { hp: 8.0, speed: 42.0, reward: 1, radius: 4.0 },
         ZKind::Iron => ZSpec { hp: 120.0, speed: 26.0, reward: 20, radius: 11.0 },
+        ZKind::Giant => ZSpec { hp: 900.0, speed: 18.0, reward: 120, radius: 17.0 },
     }
 }
 
@@ -316,6 +473,12 @@ pub struct Zombie {
     pub wave: u32,
     /// Escalation stage 0..=3: bigger and stronger (never faster).
     pub tier: u8,
+    /// Fire giant strength 1-3 (0 for everyone else) and seconds until its next fireball.
+    pub strength: u8,
+    pub throw_cd: f32,
+    /// Ghost wolves: id of the citizen being hunted (0 = none); `lost_way`: needs a new prowl route.
+    pub prey: u32,
+    pub lost_way: bool,
 }
 
 impl Zombie {
@@ -405,6 +568,18 @@ pub struct Game {
     pub iron_warned: bool,
     /// Kinds that appeared this frame (the app shows a "first sight" card for new ones).
     pub spawned_kinds: Vec<ZKind>,
+    /// People walking from healing huts to the longhouse, and fireballs in the air.
+    pub citizens: Vec<Citizen>,
+    pub fireballs: Vec<Fireball>,
+    pub door_timer: f32,
+    pub citizens_lost: u32,
+    pub citizens_home: u32,
+    pub fireballs_thrown: u32,
+    pub soldiers: Vec<Soldier>,
+    /// Next id for citizens and soldiers.
+    pub next_id: u32,
+    pub escorts_done: u32,
+    pub citizens_eaten: u32,
     pub bonus_pending: Option<u32>,
     pub outcome: Outcome,
     pub time: f32,
@@ -451,6 +626,7 @@ pub fn kill_points(k: ZKind, level: u32) -> i64 {
         ZKind::Wolf => 15,
         ZKind::Ant => 3,
         ZKind::Iron => 50,
+        ZKind::Giant => 400,
     };
     p * level as i64
 }

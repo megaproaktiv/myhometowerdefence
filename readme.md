@@ -20,7 +20,9 @@ Your location, an address box, difficulty 1–5, the high-score list and a *Cont
 
 ### Defending a map
 Guns along the red draugr routes, a wraith flying over the roofs, a gun being upgraded (gold ring with seconds left),
-the healing hut, and the side panel with all seven buildings, the selected gun, the routes and the next-wave timer.
+the healing hut with citizens walking to the longhouse, a large barracks with its soldiers, and the side panel with all
+eight buildings (huts locked until Ragnarök / Valhalla), the selected gun
+with its *Targets this wave* choice, and the next-wave timer.
 
 ![Gameplay](screenshots/gameplay.png)
 
@@ -105,11 +107,32 @@ the last — and the gun does not fire while it is being upgraded. Selling gives
 | 4 | **Odin's Tesla Spire** | $130 | Chain lightning that jumps between draugr — **the only gun that hurts iron draugr** |
 | 5 | **Surtr Flamethrower** | $90 | Fire cone; draugr keep burning for a few seconds — **the only gun that hurts grave ants** |
 | 6 | **Heimdall Flak** | $120 | Air defence, hits flyers and ground — **the only gun that hurts flyers** |
-| 7 | **Eir's Healing Hut** | $110 | No weapon: revives one person every 10 s (5 s at level 6) |
+| 7 | **Eir's Healing Hut** (from map 2, Ragnarök) | $110 | No weapon: revives one person every 10 s (5 s at level 6), who then walks to the longhouse; bigger and faster far out |
+| 8 | **Einherjar Barracks** (from map 3, Valhalla) | $130 | Sends soldiers (every 12 s → 7 s, up to 3) who escort citizens to the longhouse and shoot draugr; bigger and stronger far out |
 | B | **New longhouse block** | $100 (+$50 each) | Room for 25 more people |
 
-**Overcrowding:** if a healing hut tries to add one person too many (the 101st of 100), the longhouse becomes
-overcrowded and the hut starts costing a person each time instead — until you sell the hut or build a new block.
+**Realms:** map 1 is **Midgard** (guns only), map 2 **Ragnarök** (healing huts unlock), map 3 and later **Valhalla**
+(barracks unlock). Locked cards show a padlock.
+
+**Hut size:** huts grow the farther they stand from the longhouse — 100 % beside it, **200 % at the edge of the map
+square**. A bigger healing hut revives faster in the same proportion (double size = twice as fast); a bigger barracks
+trains stronger soldiers (up to double health and damage). The build preview shows the size at the mouse.
+
+**Soldiers:** a soldier looks for a citizen walking alone, walks beside them to the longhouse, and then both are gone.
+Enemies can't hurt a citizen with a soldier at their side. Soldiers shoot arrows at ground draugr within 75 px and can be
+hurt by enemies touching them. **Click a soldier to stop it** (e.g. on a street, where it holds the spot and fights) and
+click again to send it on. Soldiers can't be sold.
+
+**Choosing targets:** click a gun to see *Targets this wave*. By default it shoots at **any enemy** it can hurt.
+Click a creature picture to switch that kind off for this gun (crossed out), click again — or *Any enemy* — to switch
+it back on. Only the kinds coming in the current wave are offered.
+
+**Walking citizens:** people revived by a healing hut walk from the hut to the longhouse, wandering a little and
+crossing streets. A draugr that touches them kills them. **Click a citizen to stop them** (red pause sign) and click
+again to let them go (green arrow). At the longhouse they wait at the door and go in one by one.
+
+**Overcrowding:** if a citizen arrives when the longhouse is already full (100 of 100), the house is overcrowded and
+loses a person instead. As soon as there is room again, huts work normally; a new block gives 25 more places.
 
 ---
 
@@ -120,11 +143,12 @@ overcrowded and the hut starts costing a person each time instead — until you 
 | **Draugr walker** | 1 | Shambles along the streets | every weapon |
 | **Wraith (flyer)** | 2 | Flies slowly straight over the roofs | only Heimdall Flak |
 | **Draugr runner** | 3 | Fast and frail | every weapon |
-| **Ghost wolf** | 3 | Leaves the streets, prowls around, attacks from another side; growls | every weapon |
+| **Ghost wolf** | 3 | Leaves the streets, prowls around, attacks from another side; hunts citizens walking alone (a little faster than they walk) and eats them; growls | every weapon |
 | **Shield brute** | 4 | Helmet and round shield, slow and tough | every weapon |
 | **Grave ants** | 4 | Always a dozen at once (two dozens from wave 8) | only Surtr Flamethrower |
 | **Draugr jarl (boss)** | 5 and 10 | Huge, slow, growls | every weapon |
 | **Iron draugr** | 5 | Metal-plated; bullets and fire bounce off | only Odin's Tesla Spire |
+| **Muspel fire giant (end boss)** | 8–10, sometimes | Throws fireballs at citizens and the longhouse; strength 1–3 = range 90 / 130 / 170 (orange ring) | every weapon |
 
 **Escalations:** on later maps the draugr come in three escalation stages — **bigger and stronger, never faster**
 (stage I from map 3, II from map 5, III from map 7). They show a bronze, silver or gold glow with 1–3 chevrons.
@@ -161,8 +185,9 @@ Higher difficulties also bring more, slightly faster draugr, less starting money
 
 | Input | Action |
 |---|---|
-| 1 – 7 or click a card | choose what to build |
-| Left click on the map | build it there / select a gun / select the longhouse |
+| 1 – 8 or click a card | choose what to build |
+| Left click on the map | build it there / select a gun / select the longhouse / stop or go a citizen or soldier |
+| Click a creature picture (gun selected) | switch that kind off/on for this gun; *Any enemy* resets |
 | Right click or Esc | stop building, deselect |
 | U / S | upgrade / sell the selected gun |
 | B | build a new longhouse block |
@@ -221,7 +246,8 @@ Options for automatic checks: `--screenshot <file.png>` (draws ~120 frames of a 
 exits) and `--self-test <file.json>` (plays a scripted game and reports whether every part works). Neither touches
 your saved game or uses the internet.
 
-All gameplay numbers are listed in [MECHANICS.md](MECHANICS.md) (and `mechanics.json`).
+All gameplay numbers are listed in [MECHANICS.md](MECHANICS.md) (and `mechanics.json`). What changed in each
+version: [changelog.md](changelog.md).
 
 ## Support
 

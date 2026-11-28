@@ -20,6 +20,10 @@ fn sc() -> f32 {
 
 /// Draw a gun at `p` (screen coordinates). Used on the map and on the shop cards.
 pub fn draw_gun(kind: TowerKind, p: Vec2, angle: f32, level: u8, recoil: f32, charged: bool, time: f32) {
+    if is_hut(kind) {
+        draw_hut(kind, p, 1.0, level, time);
+        return;
+    }
     let accent = base(kind).color;
     // Steel platform with bolts.
     draw_poly(p.x + 3.0, p.y + 4.0, 8, 17.0, 22.5, Color::new(0.0, 0.0, 0.0, 0.45));
@@ -131,21 +135,8 @@ pub fn draw_gun(kind: TowerKind, p: Vec2, angle: f32, level: u8, recoil: f32, ch
             draw_circle(pf.x, pf.y, 2.6 * flick + 1.0, Color::new(1.0, 0.55, 0.1, 0.7));
             draw_circle(pf.x, pf.y, 1.3, Color::new(0.6, 0.8, 1.0, 1.0));
         }
-        TowerKind::Heal => {
-            // A small turf-roofed hut with a glowing green healing rune and a soft aura.
-            let pulse = 0.5 + 0.5 * (time * 2.5 + p.x).sin();
-            draw_circle(p.x, p.y, 13.0 + 2.0 * pulse, with_alpha(accent, 0.12));
-            let roof_l = Color::new(0.30, 0.45, 0.22, 1.0);
-            let roof_d = Color::new(0.20, 0.32, 0.15, 1.0);
-            draw_rectangle(p.x - 10.0, p.y - 8.0, 20.0, 16.0, Color::new(0.45, 0.30, 0.18, 1.0));
-            draw_triangle(vec2(p.x - 11.0, p.y - 8.0), vec2(p.x + 11.0, p.y - 8.0), vec2(p.x, p.y - 1.0), roof_l);
-            draw_triangle(vec2(p.x - 11.0, p.y + 8.0), vec2(p.x + 11.0, p.y + 8.0), vec2(p.x, p.y - 1.0), roof_d);
-            draw_line(p.x - 11.0, p.y - 1.0, p.x + 11.0, p.y - 1.0, 1.2, Color::new(0.15, 0.22, 0.1, 1.0));
-            // Green cross of light with a rune on top.
-            let g = mixc(accent, WHITE, 0.3 * pulse);
-            draw_rectangle(p.x - 1.6, p.y - 7.0, 3.2, 12.0, g);
-            draw_rectangle(p.x - 6.0, p.y - 2.6, 12.0, 3.2, g);
-            rune(4, vec2(p.x, p.y - 1.0), 6.0, 1.0, with_alpha(WHITE, 0.7));
+        TowerKind::Heal | TowerKind::Barracks => {
+            // Huts are drawn by draw_hut (they return early above).
             let _ = (d, n, recoil, charged, metal, dark);
         }
         TowerKind::Flak => {
@@ -180,6 +171,120 @@ pub fn draw_gun(kind: TowerKind, p: Vec2, angle: f32, level: u8, recoil: f32, ch
     }
     if level >= MAX_LEVEL {
         draw_circle_lines(p.x, p.y, 18.5, 1.5, with_alpha(RUNE_GOLD, 0.35 + 0.3 * pulse));
+    }
+}
+
+/// A hut (healing hut or soldier barracks) at `p`, drawn `size` times as big (1.0 near the
+/// longhouse, up to 2.0 at the edge of the quest square).
+pub fn draw_hut(kind: TowerKind, p: Vec2, size: f32, level: u8, time: f32) {
+    let accent = base(kind).color;
+    let s = size.max(0.5);
+    let pulse = 0.5 + 0.5 * (time * 2.5 + p.x).sin();
+    let v = |x: f32, y: f32| vec2(p.x + x * s, p.y + y * s);
+    // Stone footing.
+    draw_poly(p.x + 3.0 * s, p.y + 4.0 * s, 8, 17.0 * s, 22.5, Color::new(0.0, 0.0, 0.0, 0.4));
+    draw_poly(p.x, p.y, 8, 16.5 * s, 22.5, Color::new(0.30, 0.29, 0.27, 1.0));
+    draw_poly_lines(p.x, p.y, 8, 16.5 * s, 22.5, 1.2, Color::new(0.48, 0.47, 0.44, 1.0));
+    draw_circle(p.x, p.y, (13.0 + 2.0 * pulse) * s, with_alpha(accent, 0.12));
+    match kind {
+        TowerKind::Barracks => {
+            // A long timber hall with a dark shingle roof, crossed spears and a round shield.
+            let roof_l = Color::new(0.36, 0.22, 0.16, 1.0);
+            let roof_d = Color::new(0.24, 0.14, 0.10, 1.0);
+            let a = v(-12.0, -8.0);
+            draw_rectangle(a.x, a.y, 24.0 * s, 16.0 * s, Color::new(0.40, 0.27, 0.16, 1.0));
+            draw_triangle(v(-13.0, -8.0), v(13.0, -8.0), v(0.0, -1.0), roof_l);
+            draw_triangle(v(-13.0, 8.0), v(13.0, 8.0), v(0.0, -1.0), roof_d);
+            let r1 = v(-13.0, -1.0);
+            let r2 = v(13.0, -1.0);
+            draw_line(r1.x, r1.y, r2.x, r2.y, 1.4, Color::new(0.12, 0.07, 0.05, 1.0));
+            // Dragon-head gable ends.
+            for sx in [-1.0f32, 1.0] {
+                let h = v(13.5 * sx, -1.0);
+                draw_circle(h.x, h.y, 2.0 * s, Color::new(0.55, 0.38, 0.2, 1.0));
+            }
+            // Crossed spears behind a shield.
+            for sx in [-1.0f32, 1.0] {
+                let b = v(-7.0 * sx, 6.0);
+                let e = v(7.0 * sx, -7.0);
+                draw_line(b.x, b.y, e.x, e.y, 1.3 * s, Color::new(0.55, 0.42, 0.28, 1.0));
+                draw_circle(e.x, e.y, 1.4 * s, Color::new(0.8, 0.82, 0.86, 1.0));
+            }
+            let c = v(0.0, -0.5);
+            draw_circle(c.x, c.y, 5.5 * s, mixc(accent, WHITE, 0.15 * pulse));
+            draw_circle_lines(c.x, c.y, 5.5 * s, 1.2, Color::new(0.75, 0.75, 0.78, 1.0));
+            draw_circle(c.x, c.y, 1.8 * s, Color::new(0.8, 0.8, 0.84, 1.0));
+            rune(1, c, 4.0 * s, 1.0, with_alpha(WHITE, 0.6));
+        }
+        _ => {
+            // A small turf-roofed hut with a glowing green healing rune and a soft aura.
+            let roof_l = Color::new(0.30, 0.45, 0.22, 1.0);
+            let roof_d = Color::new(0.20, 0.32, 0.15, 1.0);
+            let a = v(-10.0, -8.0);
+            draw_rectangle(a.x, a.y, 20.0 * s, 16.0 * s, Color::new(0.45, 0.30, 0.18, 1.0));
+            draw_triangle(v(-11.0, -8.0), v(11.0, -8.0), v(0.0, -1.0), roof_l);
+            draw_triangle(v(-11.0, 8.0), v(11.0, 8.0), v(0.0, -1.0), roof_d);
+            let r1 = v(-11.0, -1.0);
+            let r2 = v(11.0, -1.0);
+            draw_line(r1.x, r1.y, r2.x, r2.y, 1.2, Color::new(0.15, 0.22, 0.1, 1.0));
+            // Green cross of light with a rune on top.
+            let g = mixc(accent, WHITE, 0.3 * pulse);
+            let c1 = v(-1.6, -7.0);
+            draw_rectangle(c1.x, c1.y, 3.2 * s, 12.0 * s, g);
+            let c2 = v(-6.0, -2.6);
+            draw_rectangle(c2.x, c2.y, 12.0 * s, 3.2 * s, g);
+            rune(4, v(0.0, -1.0), 6.0 * s, 1.0, with_alpha(WHITE, 0.7));
+        }
+    }
+    // Upgrade runes along the bottom edge.
+    for i in 0..(level.saturating_sub(1)) {
+        let a = std::f32::consts::FRAC_PI_2 + (i as f32 - 2.0) * 0.36;
+        let q = p + vec2(a.cos(), a.sin()) * (20.0 * s);
+        draw_poly(q.x, q.y, 4, 2.6, 0.0, if level >= MAX_LEVEL { RUNE_GOLD } else { accent });
+    }
+    if level >= MAX_LEVEL {
+        draw_circle_lines(p.x, p.y, 18.5 * s, 1.5, with_alpha(RUNE_GOLD, 0.35 + 0.3 * pulse));
+    }
+}
+
+/// A soldier (einherjar) seen from above: round shield, helmet, a bow, a health bar,
+/// and a red pause sign when the player stopped them.
+pub fn draw_soldier(s: &Soldier, time: f32) {
+    let p = s.pos;
+    let d = vec2(s.angle.cos(), s.angle.sin());
+    let n = vec2(-d.y, d.x);
+    let bob = (s.phase * 6.0).sin() * 0.6;
+    draw_circle(p.x + 1.5, p.y + 2.0, 5.0, Color::new(0.0, 0.0, 0.0, 0.35));
+    // Body (red tunic) and shield on the left arm.
+    draw_circle(p.x, p.y + bob, 4.2, Color::new(0.62, 0.16, 0.12, 1.0));
+    let sh = p + n * 4.0 + d * 1.0;
+    draw_circle(sh.x, sh.y, 3.4, Color::new(0.85, 0.65, 0.2, 1.0));
+    draw_circle_lines(sh.x, sh.y, 3.4, 0.9, Color::new(0.35, 0.22, 0.08, 1.0));
+    draw_circle(sh.x, sh.y, 0.9, Color::new(0.8, 0.8, 0.84, 1.0));
+    // Bow on the right side.
+    let bw = p - n * 3.5 + d * 2.5;
+    let b1 = bw + n * 3.5;
+    let b2 = bw - n * 3.5;
+    draw_line(b1.x, b1.y, bw.x + d.x * 2.0, bw.y + d.y * 2.0, 1.1, Color::new(0.55, 0.38, 0.2, 1.0));
+    draw_line(b2.x, b2.y, bw.x + d.x * 2.0, bw.y + d.y * 2.0, 1.1, Color::new(0.55, 0.38, 0.2, 1.0));
+    draw_line(b1.x, b1.y, b2.x, b2.y, 0.6, Color::new(0.9, 0.9, 0.9, 0.8));
+    // Steel helmet with a nose guard and a cyan rune glint.
+    draw_circle(p.x, p.y + bob - 0.5, 2.8, Color::new(0.66, 0.68, 0.72, 1.0));
+    let ng = p + d * 2.6;
+    draw_line(p.x, p.y + bob - 0.5, ng.x, ng.y + bob, 1.0, Color::new(0.4, 0.42, 0.46, 1.0));
+    let glint = 0.5 + 0.5 * (time * 4.0 + s.id as f32).sin();
+    draw_circle(p.x, p.y + bob - 0.5, 0.9, Color::new(0.3, 0.95, 1.0, 0.5 + 0.5 * glint));
+    // Health bar.
+    if s.hp < s.max_hp {
+        let f = (s.hp / s.max_hp).clamp(0.0, 1.0);
+        draw_rectangle(p.x - 6.0, p.y - 10.0, 12.0, 2.0, Color::new(0.1, 0.0, 0.0, 0.8));
+        draw_rectangle(p.x - 6.0, p.y - 10.0, 12.0 * f, 2.0, Color::new(0.95, 0.55, 0.2, 1.0));
+    }
+    if s.stopped {
+        let q = p + vec2(7.0, -8.0);
+        draw_poly(q.x, q.y, 8, 3.6, 22.5, Color::new(0.85, 0.15, 0.12, 1.0));
+        draw_rectangle(q.x - 1.6, q.y - 1.8, 1.1, 3.6, WHITE);
+        draw_rectangle(q.x + 0.5, q.y - 1.8, 1.1, 3.6, WHITE);
     }
 }
 
@@ -408,6 +513,78 @@ pub fn draw_iron(z: &Zombie, o: Vec2) {
     }
 }
 
+/// A Muspel fire giant: huge dark body with glowing lava cracks, a burning head with 1-3 flames
+/// (its strength), and a fireball in the raised hand when it is about to throw.
+pub fn draw_giant(z: &Zombie, o: Vec2) {
+    let p = z.pos + o;
+    let r = zspec(z.kind).radius * sc() * tier_size(z.tier);
+    let d = z.dir;
+    let n = vec2(-d.y, d.x);
+    let ang = d.to_angle();
+    let t = get_time() as f32;
+    let step = z.phase.sin();
+    let rock = Color::new(0.22, 0.12, 0.10, 1.0);
+    let lava = Color::new(1.0, 0.45 + 0.15 * (t * 5.0).sin(), 0.08, 1.0);
+    // Heat glow.
+    draw_circle(p.x, p.y, r * 1.5, Color::new(1.0, 0.35, 0.05, 0.10));
+    draw_circle(p.x + 3.0, p.y + 4.0, r * 1.05, Color::new(0.0, 0.0, 0.0, 0.35));
+    for side in [-1.0f32, 1.0] {
+        let f = p + n * (r * 0.4 * side) + d * (step * side * r * 0.3);
+        draw_circle(f.x, f.y, r * 0.32, rock);
+    }
+    // Arms: the throwing arm is raised while the next fireball is nearly ready.
+    let ready = z.throw_cd < 0.8;
+    for side in [-1.0f32, 1.0] {
+        let sh = p + n * (r * 0.95 * side);
+        let reach = if ready && side > 0.0 { -0.6 } else { 1.0 };
+        let hand = sh + d * (r * 0.9 * reach + step * side) + n * side * r * 0.2;
+        draw_line(sh.x, sh.y, hand.x, hand.y, r * 0.42, rock);
+        draw_circle(hand.x, hand.y, r * 0.28, rock);
+        if ready && side > 0.0 {
+            draw_circle(hand.x, hand.y, r * 0.45, Color::new(1.0, 0.5, 0.1, 0.5));
+            draw_circle(hand.x, hand.y, r * 0.25, Color::new(1.0, 0.9, 0.4, 1.0));
+        }
+    }
+    rrect(p, r * 1.15, r * 2.3, ang, Color::new(0.06, 0.03, 0.02, 1.0));
+    rrect(p, r * 0.95, r * 2.1, ang, rock);
+    // Lava cracks across the body.
+    for k in [-0.6f32, 0.0, 0.6] {
+        let a = p + n * (k * r) - d * r * 0.3;
+        let b = a + d * r * 0.55 + n * r * 0.15;
+        draw_line(a.x, a.y, b.x, b.y, 1.6, lava);
+    }
+    // Burning head: one flame per strength level.
+    let head = p + d * (r * 0.2);
+    draw_circle(head.x, head.y, r * 0.5, Color::new(0.3, 0.14, 0.1, 1.0));
+    // Flames always rise up the screen, side by side, whichever way the giant faces.
+    for i in 0..z.strength.max(1) {
+        let off = (i as f32 - (z.strength.max(1) as f32 - 1.0) / 2.0) * r * 0.4;
+        let base_p = head + vec2(off, 0.0);
+        let h = r * (0.9 + 0.25 * (t * 14.0 + i as f32).sin());
+        let w = vec2(r * 0.2, 0.0);
+        draw_triangle(base_p + w, base_p - w, base_p - vec2(0.0, h), Color::new(1.0, 0.45, 0.05, 0.95));
+        draw_triangle(base_p + w * 0.5, base_p - w * 0.5, base_p - vec2(0.0, h * 0.6), Color::new(1.0, 0.9, 0.4, 1.0));
+    }
+    for side in [-1.0f32, 1.0] {
+        let e = head + d * r * 0.3 + n * side * r * 0.18;
+        draw_circle(e.x, e.y, 1.6, Color::new(1.0, 0.95, 0.5, 1.0));
+    }
+    if z.hit_flash > 0.0 {
+        draw_circle(p.x, p.y, r * 1.1, Color::new(1.0, 1.0, 1.0, 0.45 * (z.hit_flash / 0.12)));
+    }
+    if z.attacking {
+        let pulse = 0.5 + 0.5 * (t * 8.0 + z.phase).sin();
+        draw_circle_lines(p.x, p.y, r * 1.35, 1.5, Color::new(1.0, 0.2, 0.15, 0.4 + 0.5 * pulse));
+    }
+    if z.hp < z.max_hp {
+        let w = r * 2.6;
+        let y = p.y - r - 10.0;
+        draw_rectangle(p.x - w / 2.0 - 1.0, y - 1.0, w + 2.0, 5.0, Color::new(0.0, 0.0, 0.0, 0.8));
+        let k = (z.hp / z.max_hp).max(0.0);
+        draw_rectangle(p.x - w / 2.0, y, w * k, 3.0, Color::new(1.0, 0.55, 0.1, 1.0));
+    }
+}
+
 /// Bronze, silver and gold for escalation I, II, III.
 pub fn tier_color(tier: u8) -> Color {
     match tier {
@@ -449,6 +626,7 @@ fn draw_draugr_body(z: &Zombie, o: Vec2) {
         ZKind::Wolf => return draw_wolf(z, o),
         ZKind::Ant => return draw_ant(z, o),
         ZKind::Iron => return draw_iron(z, o),
+        ZKind::Giant => return draw_giant(z, o),
         _ => {}
     }
     let s = zspec(z.kind);
@@ -464,7 +642,7 @@ fn draw_draugr_body(z: &Zombie, o: Vec2) {
         ZKind::Runner => (Color::new(0.22, 0.26, 0.30, 1.0), 1.6),
         ZKind::Brute => (Color::new(0.33, 0.33, 0.35, 1.0), 2.3),
         ZKind::Boss => (Color::new(0.16, 0.14, 0.17, 1.0), 2.3),
-        ZKind::Flyer | ZKind::Wolf | ZKind::Ant | ZKind::Iron => (Color::new(0.2, 0.18, 0.22, 1.0), 1.6),
+        ZKind::Flyer | ZKind::Wolf | ZKind::Ant | ZKind::Iron | ZKind::Giant => (Color::new(0.2, 0.18, 0.22, 1.0), 1.6),
     };
     draw_circle(p.x + 2.0, p.y + 3.0, r * 1.05, Color::new(0.0, 0.0, 0.0, 0.35));
     if z.kind == ZKind::Boss {

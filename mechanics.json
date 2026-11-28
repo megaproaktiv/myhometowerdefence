@@ -1060,6 +1060,112 @@
    "group": "help",
    "value": "pauses the game the first time a creature kind appears in a run",
    "source": "person's request round 12"
-  }
+  },
+  {
+   "name": "gun target default",
+   "group": "targets",
+   "value": "any enemy",
+   "source": "person's request round 15"
+  },
+  {
+   "name": "gun target choices",
+   "group": "targets",
+   "value": "only kinds of the current wave",
+   "source": "person's request round 15"
+  },
+  {
+   "name": "citizen walk speed",
+   "group": "citizens",
+   "value": 20,
+   "unit": "px/s",
+   "estimated": true
+  },
+  {
+   "name": "citizen behaviour",
+   "group": "citizens",
+   "value": "walks a little randomly towards the longhouse; click stops / goes",
+   "source": "person's request round 15"
+  },
+  {
+   "name": "citizen killed after contact",
+   "group": "citizens",
+   "value": 0.6,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "door entry interval",
+   "group": "citizens",
+   "value": 1.5,
+   "unit": "s",
+   "source": "person's request round 15: citizens wait until they enter the base; interval estimated"
+  },
+  {
+   "name": "fire giant waves",
+   "group": "fire giant",
+   "value": "8, 9, 10 (50 % chance each)",
+   "source": "person's request round 15: last three waves, sometimes randomly"
+  },
+  {
+   "name": "fire giant strengths",
+   "group": "fire giant",
+   "value": 3,
+   "source": "person's request round 15"
+  },
+  {
+   "name": "fire giant range by strength",
+   "group": "fire giant",
+   "value": "90, 130, 170",
+   "unit": "px",
+   "source": "person's request round 15: strength corresponds to distance of the flames; numbers estimated"
+  },
+  {
+   "name": "fire giant health",
+   "group": "fire giant",
+   "value": "900 x 1 / 1.6 / 2.3",
+   "estimated": true
+  },
+  {
+   "name": "fireball interval",
+   "group": "fire giant",
+   "value": 3.0,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "fireball people killed",
+   "group": "fire giant",
+   "value": "2 / 3 / 4",
+   "estimated": true
+  },
+  {
+   "name": "fireball targets",
+   "group": "fire giant",
+   "value": "citizens in range, else the longhouse",
+   "source": "person's request round 15"
+  },
+  {
+   "name": "version",
+   "group": "game",
+   "value": "0.4.0",
+   "source": "person: next version is v0.4.0"
+  },
+  {"name": "realm names", "group": "realms", "value": "map 1 Midgard / map 2 Ragnarök / map 3+ Valhalla", "source": "person's request round 17"},
+  {"name": "healing hut unlocks", "group": "realms", "value": 2, "unit": "map", "source": "person's request round 17"},
+  {"name": "barracks unlocks", "group": "realms", "value": 3, "unit": "map", "source": "person's request round 17"},
+  {"name": "overcrowded only while full", "group": "healing hut", "value": "cleared whenever people shown < room", "source": "person's bug report round 17"},
+  {"name": "hut size", "group": "huts", "value": "1 + distance / distance to map edge (1.0-2.0)", "source": "person's request round 16"},
+  {"name": "healing hut interval with size", "group": "huts", "value": "interval / size", "source": "person's request round 16"},
+  {"name": "barracks cost", "group": "barracks", "value": 130, "unit": "$", "estimated": true},
+  {"name": "soldier interval", "group": "barracks", "value": "12 / 11 / 10 / 9 / 8 / 7", "unit": "s", "estimated": true},
+  {"name": "soldiers per barracks", "group": "barracks", "value": 3, "estimated": true},
+  {"name": "soldier health", "group": "barracks", "value": "40 x size", "estimated": true},
+  {"name": "soldier arrow damage", "group": "barracks", "value": "12 x size every 0.8 s", "estimated": true},
+  {"name": "soldier range", "group": "barracks", "value": 75, "unit": "px", "estimated": true},
+  {"name": "soldier speed", "group": "barracks", "value": 30, "unit": "px/s", "estimated": true},
+  {"name": "enemy touch damage on soldiers", "group": "barracks", "value": "10 x size/9 per s", "estimated": true},
+  {"name": "wolf hunt range", "group": "ghost wolf", "value": 110, "unit": "px", "estimated": true},
+  {"name": "wolf chase speed", "group": "ghost wolf", "value": 27, "unit": "px/s", "source": "person: a little faster than a citizen (20)"},
+  {"name": "wolf bite time", "group": "ghost wolf", "value": 0.3, "unit": "s", "estimated": true}
  ]
 }

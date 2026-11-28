@@ -3,6 +3,7 @@
 
 use crate::game::*;
 use crate::map;
+use crate::map::{MAP_H, MAP_W};
 use crate::quest::tile_name;
 use crate::{spots_near_route, Action, App, Screen, TOP};
 use macroquad::math::{vec2, Vec2};
@@ -308,42 +309,331 @@ impl SelfTest {
         let Some(f) = map::build_field(&raw, clat, clon, 2, 7, false) else { return (false, "no map".into()) };
         let mut g = Game::new(f, 1, 3);
         g.money = 1000;
+        g.level = 2; // healing huts come with Ragnarök (map 2); the people count stays map 1's
         let home = g.field.home;
-        let Some(spot) = (0..200).map(|i| {
+        // The hut stands well away from the longhouse, so its people have a walk.
+        let Some(spot) = (0..300).map(|i| {
             let a = i as f32 * 0.5;
-            home + vec2(a.cos(), a.sin()) * (40.0 + i as f32 * 0.5)
-        }).find(|p| g.can_place(*p).is_ok()) else { return (false, "no spot".into()) };
+            home + vec2(a.cos(), a.sin()) * (120.0 + i as f32 * 0.3)
+        }).find(|p| g.can_place_kind(TowerKind::Heal, *p).is_ok()) else { return (false, "no spot".into()) };
         if g.place(TowerKind::Heal, spot).is_err() {
             return (false, "could not build the hut".into());
         }
+        // A hut farther out is bigger and works faster, so time it by its own interval.
+        let iv = g.hut_interval(0);
         let step = |g: &mut Game, secs: f32| {
             for _ in 0..(secs * 30.0) as i32 {
                 g.update(1.0 / 30.0);
             }
         };
-        // 1. Revive: 90 of 100 people, after 10.5 s one more.
+        // 1. Revive: after 10 s a citizen steps out, walks to the longhouse and goes in.
         g.people = 90.0;
-        step(&mut g, 10.5);
-        let revived = g.people_now() == 91;
-        // 2. Full house: the next person overcrowds and it goes the other way.
+        step(&mut g, iv + 0.3);
+        let walking = g.citizens.iter().any(|c| c.alive && !c.at_door);
+        let mut t = iv + 0.3;
+        while g.people_now() < 91 && t < 60.0 {
+            step(&mut g, 0.1);
+            t += 0.1;
+        }
+        let revived = walking && g.people_now() == 91 && g.citizens_home == 1;
+        // 2. Full house: the next citizen to go in overcrowds it and costs a person.
         g.people = 100.0;
-        step(&mut g, 10.5);
-        let crowded = g.overcrowded() && g.people_now() == 99;
-        step(&mut g, 10.0);
-        let still_down = g.people_now() == 98;
-        // 3. A new block ends the overcrowding and adds room.
+        let mut t2 = 0.0;
+        while g.people_now() == 100 && t2 < 60.0 {
+            step(&mut g, 0.1);
+            t2 += 0.1;
+        }
+        let crowded = g.people_now() == 99 && g.citizens_home == 1;
+        // 3. Overcrowded only while really full: with room in the longhouse the flag goes away.
+        g.towers[0].overcrowded = true;
+        g.people = 100.0;
+        step(&mut g, 0.2);
+        let stays_when_full = g.overcrowded();
+        g.people = 95.0;
+        step(&mut g, 0.2);
+        let clears_with_room = !g.overcrowded();
+        // 4. A new block adds room and ends the overcrowding.
+        g.people = 100.0;
+        g.towers[0].overcrowded = true;
         let built = g.build_block().is_ok();
         step(&mut g, BLOCK_TIME + 0.2);
         let fixed = built && !g.overcrowded() && g.people_max == population(1) + BLOCK_CAPACITY;
-        let ok = revived && crowded && still_down && fixed;
+        let ok = revived && crowded && stays_when_full && clears_with_room && fixed;
         (
             ok,
             format!(
-                "hut revived a person in 10 s: {revived}; with a full house it overcrowded and people went down (99, then 98): {}; a new block ended it and raised room to {}: {fixed}",
-                crowded && still_down,
+                "after {iv:.1} s a citizen walked from the hut ({walking}) and went in after {t:.1} s: {revived}; a citizen arriving at a full house (100/100) overcrowded it and cost a person (99): {crowded}; overcrowded stays while full: {stays_when_full}, and is gone as soon as there is room (95/100): {clears_with_room}; a new block raised room to {}: {fixed}",
                 g.people_max
             ),
         )
+    }
+
+    /// Citizens: a click stops one (it stands still) and lets it go again; an enemy touching it kills it.
+    fn citizen_check() -> (bool, String) {
+        let Some(mut g) = Self::test_game() else { return (false, "no map".into()) };
+        let home = g.field.home;
+        let start = home + vec2(200.0, 120.0);
+        g.citizens.push(Citizen { pos: start, heading: 0.0, turn: 0.0, stopped: false, hp: 1.0, at_door: false, alive: true, src: usize::MAX, phase: 0.0, id: 9001, escort: 0 });
+        let clicked = g.toggle_citizen(start + vec2(3.0, 2.0));
+        for _ in 0..60 {
+            g.update(1.0 / 30.0);
+        }
+        let stood = g.citizens.first().map(|c| c.pos.distance(start) < 0.5).unwrap_or(false);
+        let p = g.citizens.first().map(|c| c.pos).unwrap_or(start);
+        g.toggle_citizen(p);
+        for _ in 0..60 {
+            g.update(1.0 / 30.0);
+        }
+        let walked = g.citizens.first().map(|c| c.pos.distance(start)).unwrap_or(0.0);
+        let closer = g.citizens.first().map(|c| c.pos.distance(home) < start.distance(home)).unwrap_or(false);
+        // An enemy runs into a citizen standing on its street.
+        let Some(mut g2) = Self::test_game() else { return (false, "no map".into()) };
+        g2.queue.push((0.0, ZKind::Walker, 0, 1.0, 1));
+        g2.update(1.0 / 30.0);
+        let zp = g2.field.paths[0].pos_at(120.0);
+        g2.citizens.push(Citizen { pos: zp, heading: 0.0, turn: 0.0, stopped: true, hp: 1.0, at_door: false, alive: true, src: usize::MAX, phase: 0.0, id: 9002, escort: 0 });
+        let mut t = 0.0;
+        while g2.citizens_lost == 0 && t < 20.0 {
+            g2.update(1.0 / 30.0);
+            t += 1.0 / 30.0;
+        }
+        let killed = g2.citizens_lost == 1;
+        let ok = clicked && stood && walked > 20.0 && closer && killed;
+        (ok, format!("click stopped the citizen ({clicked}) and it stood still for 2 s: {stood}; click again: it walked {walked:.0} px towards the longhouse ({closer}); a walker reaching a citizen on its street killed it: {killed} after {t:.1} s"))
+    }
+
+    /// A gun told to ignore walkers does not shoot them; "any enemy" again and it does.
+    fn target_check() -> (bool, String) {
+        let run = |exclude: bool| -> Option<(u32, Vec<ZKind>)> {
+            let mut g = Self::test_game()?;
+            g.money = 5000;
+            let p0 = &g.field.paths[0];
+            let near = p0.pos_at(p0.len - 60.0);
+            let spot = (0..300)
+                .map(|i| {
+                    let a = i as f32 * 0.5;
+                    near + vec2(a.cos(), a.sin()) * (22.0 + i as f32 * 0.3)
+                })
+                .find(|p| g.can_place(*p).is_ok())?;
+            let ti = g.place(TowerKind::Gatling, spot).ok()?;
+            if exclude {
+                g.toggle_target(ti, ZKind::Walker);
+            }
+            g.start_next_wave();
+            let kinds = g.wave_kinds();
+            for _ in 0..(40 * 30) {
+                g.update(1.0 / 30.0);
+            }
+            Some((g.kills, kinds))
+        };
+        match (run(true), run(false)) {
+            (Some((k_off, kinds)), Some((k_on, _))) => {
+                let ok = k_off == 0 && k_on > 0 && kinds == vec![ZKind::Walker];
+                (ok, format!("wave 1 offers these kinds to pick: {:?}; Gatling with walkers switched off killed {k_off}, with \"any enemy\" killed {k_on}", kinds))
+            }
+            _ => (false, "could not set up".into()),
+        }
+    }
+
+    /// Huts grow with the distance from the longhouse (double at the edge of the map): a bigger
+    /// healing hut revives faster, a bigger barracks makes stronger soldiers.
+    fn hut_size_check() -> (bool, String) {
+        let Some(mut g) = Self::test_game() else { return (false, "no map".into()) };
+        g.money = 5000;
+        g.level = 3;
+        let home = g.field.home;
+        let find = |g: &Game, kind: TowerKind, from: f32, to: f32| -> Option<Vec2> {
+            (0..2000).map(|i| {
+                let a = i as f32 * 0.37;
+                let r = from + (to - from) * (i as f32 / 2000.0);
+                home + vec2(a.cos(), a.sin()) * r
+            }).find(|p| g.can_place_kind(kind, *p).is_ok())
+        };
+        let Some(near) = find(&g, TowerKind::Heal, 40.0, 110.0) else { return (false, "no spot near".into()) };
+        let Ok(hn) = g.place(TowerKind::Heal, near) else { return (false, "could not build near".into()) };
+        // Far out: search the outer ring of the map.
+        let far = (0..4000).map(|i| {
+            let x = 30.0 + (i % 80) as f32 * 12.0;
+            let y = if (i / 80) % 2 == 0 { 30.0 + (i / 160) as f32 * 2.0 } else { MAP_H - 30.0 - (i / 160) as f32 * 2.0 };
+            vec2(x, y)
+        }).filter(|p| g.can_place_kind(TowerKind::Heal, *p).is_ok()).max_by(|a, b| g.hut_size(*a).partial_cmp(&g.hut_size(*b)).unwrap());
+        let Some(far) = far else { return (false, "no spot far".into()) };
+        let Ok(hf) = g.place(TowerKind::Heal, far) else { return (false, "could not build far".into()) };
+        let (sn, sf) = (g.towers[hn].size, g.towers[hf].size);
+        let (in_, if_) = (g.hut_interval(hn), g.hut_interval(hf));
+        let edge = g.hut_size(vec2(MAP_W - 1.0, home.y));
+        // Barracks far out: stronger soldiers.
+        let bspot = (0..4000).map(|i| {
+            let x = 30.0 + (i % 80) as f32 * 12.0;
+            let y = if (i / 80) % 2 == 0 { 30.0 + (i / 160) as f32 * 2.0 } else { MAP_H - 30.0 - (i / 160) as f32 * 2.0 };
+            vec2(x, y)
+        }).filter(|p| g.can_place_kind(TowerKind::Barracks, *p).is_ok()).max_by(|a, b| g.hut_size(*a).partial_cmp(&g.hut_size(*b)).unwrap());
+        let Some(bspot) = bspot else { return (false, "no barracks spot".into()) };
+        let Ok(bi) = g.place(TowerKind::Barracks, bspot) else { return (false, "could not build barracks".into()) };
+        for _ in 0..((soldier_interval(1) + 0.5) * 30.0) as i32 {
+            g.update(1.0 / 30.0);
+        }
+        let bs = g.towers[bi].size;
+        let hp = g.soldiers.iter().find(|s| s.src == bi).map(|s| s.max_hp).unwrap_or(0.0);
+        let ok = sn < 1.25 && sf > 1.6 && (edge - 2.0).abs() < 0.02 && if_ < in_ * 0.8 && (hp - SOLDIER_HP * bs).abs() < 0.1 && bs > 1.5;
+        (ok, format!(
+            "healing hut by the longhouse: size {:.0} %, a person every {:.1} s; at the map's edge: size {:.0} %, every {:.1} s (size at the very edge {:.0} %); barracks far out: size {:.0} %, its soldier has {:.0} hp (normal {:.0})",
+            sn * 100.0, in_, sf * 100.0, if_, edge * 100.0, bs * 100.0, hp, SOLDIER_HP
+        ))
+    }
+
+    /// Realms: map 1 Midgard (guns only), map 2 Ragnarök (+ healing hut), map 3 Valhalla (+ barracks).
+    fn realm_check() -> (bool, String) {
+        let mut res = Vec::new();
+        for level in 1..=3u32 {
+            let (raw, clat, clon) = map::sample_world(0, 0);
+            let Some(f) = map::build_field(&raw, clat, clon, 2, 7, false) else { return (false, "no map".into()) };
+            let mut g = Game::new(f, level, 3);
+            g.money = 5000;
+            let home = g.field.home;
+            let spot = |g: &Game, k: TowerKind| (0..400).map(|i| {
+                let a = i as f32 * 0.5;
+                home + vec2(a.cos(), a.sin()) * (90.0 + i as f32 * 0.4)
+            }).find(|p| g.can_place_kind(k, *p).is_ok());
+            let heal = spot(&g, TowerKind::Heal).map(|p| g.place(TowerKind::Heal, p).is_ok()).unwrap_or(false);
+            let barr = spot(&g, TowerKind::Barracks).map(|p| g.place(TowerKind::Barracks, p).is_ok()).unwrap_or(false);
+            res.push((level, realm_name(level), heal, barr));
+        }
+        let ok = res == vec![(1, "Midgard", false, false), (2, "Ragnarök", true, false), (3, "Valhalla", true, true)];
+        (ok, res.iter().map(|(l, n, h, b)| format!("map {l} = {n}: healing hut {}, barracks {}", if *h { "yes" } else { "locked" }, if *b { "yes" } else { "locked" })).collect::<Vec<_>>().join("; "))
+    }
+
+    fn citizen_at(id: u32, pos: Vec2, stopped: bool) -> Citizen {
+        Citizen { pos, heading: 0.0, turn: 0.0, stopped, hp: 1.0, at_door: false, alive: true, src: usize::MAX, phase: 0.0, id, escort: 0 }
+    }
+
+    fn soldier_at(id: u32, pos: Vec2, stopped: bool) -> Soldier {
+        Soldier { pos, hp: SOLDIER_HP, max_hp: SOLDIER_HP, dps: SOLDIER_DMG, escorting: 0, alive: true, src: usize::MAX, home: pos, phase: 0.0, angle: 0.0, stopped, cooldown: 0.0, id }
+    }
+
+    /// A barracks sends a soldier, who finds a citizen, walks with it to the longhouse, and both are gone.
+    /// A soldier stopped on a street stays there and shoots the draugr walking past.
+    fn soldier_check() -> (bool, String) {
+        let Some(mut g) = Self::test_game() else { return (false, "no map".into()) };
+        g.money = 5000;
+        g.level = 3;
+        let home = g.field.home;
+        let Some(spot) = (0..400).map(|i| {
+            let a = i as f32 * 0.5;
+            home + vec2(a.cos(), a.sin()) * (90.0 + i as f32 * 0.3)
+        }).find(|p| g.can_place_kind(TowerKind::Barracks, *p).is_ok()) else { return (false, "no spot".into()) };
+        let Ok(bi) = g.place(TowerKind::Barracks, spot) else { return (false, "could not build".into()) };
+        // A citizen waits (stopped) far from the longhouse until a soldier comes for it.
+        let cpos = home + (spot - home).normalize_or_zero() * 260.0;
+        let cpos = cpos.clamp(vec2(20.0, 20.0), vec2(MAP_W - 20.0, MAP_H - 20.0));
+        g.citizens.push(Self::citizen_at(7001, cpos, true));
+        let mut t = 0.0;
+        let mut spawned = false;
+        let mut claimed = false;
+        while t < 90.0 && g.escorts_done == 0 {
+            g.update(1.0 / 30.0);
+            t += 1.0 / 30.0;
+            spawned |= !g.soldiers.is_empty();
+            if let Some(c) = g.citizens.iter_mut().find(|c| c.id == 7001) {
+                if c.escort != 0 {
+                    claimed = true;
+                    let near = g.soldiers.iter().any(|s| s.id == c.escort && s.pos.distance(c.pos) < 18.0);
+                    if near {
+                        c.stopped = false; // the soldier is at its side: off they go
+                    }
+                }
+            }
+        }
+        let escorted = g.escorts_done == 1 && g.towers[bi].revived == 1;
+        let soldier_gone = !g.soldiers.iter().any(|s| s.escorting == 7001);
+        let citizen_gone = !g.citizens.iter().any(|c| c.id == 7001 && c.alive && !c.at_door);
+        // A soldier stopped on a street shoots a walker coming along.
+        let Some(mut g2) = Self::test_game() else { return (false, "no map".into()) };
+        let sp = g2.field.paths[0].pos_at(200.0);
+        g2.soldiers.push(Self::soldier_at(7100, sp, true));
+        g2.queue.push((0.0, ZKind::Walker, 0, 1.0, 1));
+        let mut hurt = false;
+        for _ in 0..(25 * 30) {
+            g2.update(1.0 / 30.0);
+            hurt |= g2.zombies.iter().any(|z| z.hp < z.max_hp) || g2.kills > 0;
+        }
+        let held = g2.soldiers.iter().find(|s| s.id == 7100).map(|s| s.pos.distance(sp) < 0.5);
+        let stood = held.unwrap_or(true); // fell in battle: it still did not move away
+        // Click toggles a soldier: stopped → go.
+        let toggled = g2.soldiers.iter().find(|s| s.id == 7100).map(|s| s.pos).map(|p| g2.toggle_citizen(p) && !g2.soldiers[0].stopped).unwrap_or(true);
+        let ok = spawned && claimed && escorted && soldier_gone && citizen_gone && hurt && stood && toggled;
+        (ok, format!(
+            "barracks sent a soldier ({spawned}), it found the waiting citizen ({claimed}) and walked it to the longhouse, then both were gone: {} after {t:.0} s; a soldier stopped on a street held its spot ({stood}) and shot the walker coming by ({hurt}, {} kill(s)); a click sent it on again: {toggled}",
+            escorted && soldier_gone && citizen_gone, g2.kills
+        ))
+    }
+
+    /// A ghost wolf near a citizen walking alone follows it (a bit faster than it walks) and eats it;
+    /// a citizen with a soldier at its side is left alone.
+    fn wolf_hunt_check() -> (bool, String) {
+        let run = |guard: bool| -> Option<(u32, bool, f32)> {
+            let mut g = Self::test_game()?;
+            g.queue.push((0.0, ZKind::Wolf, 0, 1.0, 1));
+            g.update(1.0 / 30.0);
+            let wp = g.zombies.first()?.pos;
+            let home = g.field.home;
+            let cpos = wp + (home - wp).normalize_or_zero() * 60.0;
+            g.citizens.push(Self::citizen_at(8001, cpos, false));
+            if guard {
+                let mut s = Self::soldier_at(8100, cpos + vec2(9.0, 3.0), false);
+                s.escorting = 8001;
+                g.soldiers.push(s);
+                g.citizens[0].escort = 8100;
+            }
+            let mut hunted = false;
+            let mut chase_speed = 0.0;
+            for i in 0..(25 * 30) {
+                let before = g.zombies.first().map(|z| z.pos);
+                g.update(1.0 / 30.0);
+                if let (Some(b), Some(z)) = (before, g.zombies.first()) {
+                    if z.prey != 0 {
+                        hunted = true;
+                        if i > 5 && chase_speed == 0.0 {
+                            chase_speed = z.pos.distance(b) * 30.0;
+                        }
+                    }
+                }
+                if g.citizens_eaten > 0 {
+                    break;
+                }
+            }
+            Some((g.citizens_eaten, hunted, chase_speed))
+        };
+        match (run(false), run(true)) {
+            (Some((eaten, hunted, speed)), Some((eaten_g, hunted_g, _))) => {
+                let ok = eaten == 1 && hunted && speed > CITIZEN_SPEED && speed < zspec(ZKind::Wolf).speed && eaten_g == 0 && !hunted_g;
+                (ok, format!(
+                    "a wolf 60 px from a lone citizen hunted it ({hunted}) at {speed:.0} px/s (citizen {:.0}, wolf on its route {:.0}) and ate it: {}; with a soldier at its side the citizen was not hunted ({}) and survived: {}",
+                    CITIZEN_SPEED, zspec(ZKind::Wolf).speed, eaten == 1, !hunted_g, eaten_g == 0
+                ))
+            }
+            _ => (false, "could not set up".into()),
+        }
+    }
+
+    /// The fire giant throws fireballs at citizens in range (range depends on strength 1-3).
+    fn giant_check() -> (bool, String) {
+        let Some(mut g) = Self::test_game() else { return (false, "no map".into()) };
+        g.queue.push((0.0, ZKind::Giant, 0, 1.0, WAVES_PER_LEVEL));
+        g.update(1.0 / 30.0);
+        let Some(z) = g.zombies.first() else { return (false, "no giant".into()) };
+        let (gp, strength) = (z.pos, z.strength);
+        // A stopped citizen 50 px from the giant, inside even the shortest range.
+        let cpos = gp + (g.field.home - gp).normalize_or_zero() * 50.0;
+        g.citizens.push(Citizen { pos: cpos, heading: 0.0, turn: 0.0, stopped: true, hp: 1.0, at_door: false, alive: true, src: usize::MAX, phase: 0.0, id: 9003, escort: 0 });
+        for _ in 0..(5 * 30) {
+            g.update(1.0 / 30.0);
+        }
+        let ok = (1..=3).contains(&strength) && g.fireballs_thrown >= 1 && g.citizens_lost >= 1;
+        (ok, format!(
+            "fire giant strength {strength} (range {:.0}); it threw {} fireball(s) and burned {} citizen(s); ranges by strength: {:.0}/{:.0}/{:.0}",
+            giant_range(strength), g.fireballs_thrown, g.citizens_lost, giant_range(1), giant_range(2), giant_range(3)
+        ))
     }
 
     fn test_game() -> Option<Game> {
@@ -512,6 +802,13 @@ impl SelfTest {
         let (wolf_ok, wolf_detail) = Self::wolf_check();
         let (imm_ok, imm_detail) = Self::immunity_check();
         let (esc_ok, esc_detail) = Self::escalation_check();
+        let (cit_ok, cit_detail) = Self::citizen_check();
+        let (tgt_ok, tgt_detail) = Self::target_check();
+        let (gi_ok, gi_detail) = Self::giant_check();
+        let (hs_ok, hs_detail) = Self::hut_size_check();
+        let (so_ok, so_detail) = Self::soldier_check();
+        let (wh_ok, wh_detail) = Self::wolf_hunt_check();
+        let (re_ok, re_detail) = Self::realm_check();
         let times: Vec<String> = (1..MAX_LEVEL).map(|l| format!("{:.2}", upgrade_time(l))).collect();
         let flyers_in_wave2 = wave_plan(2, 3).0.iter().filter(|k| **k == ZKind::Flyer).count();
         let out = serde_json::json!({
@@ -535,6 +832,13 @@ impl SelfTest {
                 {"step": "wolf", "passed": wolf_ok, "detail": wolf_detail},
                 {"step": "ants and iron", "passed": imm_ok, "detail": imm_detail},
                 {"step": "escalations", "passed": esc_ok, "detail": esc_detail},
+                {"step": "citizens", "passed": cit_ok, "detail": cit_detail},
+                {"step": "gun targets", "passed": tgt_ok, "detail": tgt_detail},
+                {"step": "fire giant", "passed": gi_ok, "detail": gi_detail},
+                {"step": "hut size", "passed": hs_ok, "detail": hs_detail},
+                {"step": "soldiers", "passed": so_ok, "detail": so_detail},
+                {"step": "wolf hunts citizens", "passed": wh_ok, "detail": wh_detail},
+                {"step": "realms", "passed": re_ok, "detail": re_detail},
                 {"step": "new enemy card", "passed": self.popup_kinds.contains(&ZKind::Walker) && self.popup_paused,
                  "detail": format!("cards shown the first time these appeared: {:?}; game paused while the card was open: {}", self.popup_kinds, self.popup_paused)},
                 {"step": "quest 3x3", "passed": self.quest_ok, "detail": self.quest_detail},

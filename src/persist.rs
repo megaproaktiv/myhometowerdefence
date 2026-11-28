@@ -19,6 +19,8 @@ pub struct SavedMap {
     pub score: i64,
     /// (gun kind index in ALL_KINDS, x, y, level)
     pub towers: Vec<(usize, f32, f32, u8)>,
+    /// Per gun: enemy kinds it ignores (indices into ALL_ZKINDS).
+    pub excluded: Vec<Vec<usize>>,
 }
 
 fn file() -> PathBuf {
@@ -75,7 +77,8 @@ impl App {
                     let k = ALL_KINDS.iter().position(|x| *x == t.kind).unwrap_or(0);
                     // A running upgrade is saved as finished.
                     let lvl = t.level + if t.upgrading > 0.0 { 1 } else { 0 };
-                    json!([k, t.pos.x, t.pos.y, lvl])
+                    let ex: Vec<usize> = t.excluded.iter().filter_map(|z| ALL_ZKINDS.iter().position(|x| x == z)).collect();
+                    json!([k, t.pos.x, t.pos.y, lvl, ex])
                 }).collect::<Vec<_>>(),
             }),
             _ => Value::Null,
@@ -171,6 +174,13 @@ impl App {
                     .iter()
                     .map(|t| (t[0].as_u64().unwrap_or(0) as usize, t[1].as_f64().unwrap_or(0.0) as f32, t[2].as_f64().unwrap_or(0.0) as f32, t[3].as_u64().unwrap_or(1) as u8))
                     .collect(),
+                excluded: m["towers"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|t| t[4].as_array().map(|a| a.iter().filter_map(|i| i.as_u64()).map(|i| i as usize).collect()).unwrap_or_default())
+                    .collect(),
             });
         }
         let level = self.level;
@@ -195,9 +205,12 @@ impl App {
         g.people_max = r.people_max;
         g.blocks = r.blocks;
         g.score = r.score;
-        for (k, x, y, lvl) in r.towers {
+        for (ti, (k, x, y, lvl)) in r.towers.into_iter().enumerate() {
             let kind = ALL_KINDS[k.min(ALL_KINDS.len() - 1)];
             g.restore_tower(kind, macroquad::math::vec2(x, y), lvl);
+            if let (Some(t), Some(ex)) = (g.towers.last_mut(), r.excluded.get(ti)) {
+                t.excluded = ex.iter().filter_map(|i| ALL_ZKINDS.get(*i).copied()).collect();
+            }
         }
         // Replay the wave that was running.
         if r.wave > 0 {

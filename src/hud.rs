@@ -189,12 +189,17 @@ impl App {
         draw_rectangle(px, TOP, WIN_W - px, WIN_H - TOP, PANEL_BG);
         draw_line(px, TOP, px, WIN_H, 2.0, with_alpha(NEON, 0.5));
         text("ARTILLERY", px + 12.0, TOP + 22.0, 17, NEON);
-        rune_row(px + 124.0, TOP + 15.0, 9, 11.0, with_alpha(NEON, 0.6), 2);
+        // The realm (overall level) of this map.
+        let realm = format!("Realm: {}", realm_name(g.level));
+        let rw = text_w(&realm, 15);
+        text(&realm, WIN_W - 12.0 - rw, TOP + 21.0, 15, RUNE_GOLD);
+        drawn.push("realm");
         for (i, k) in ALL_KINDS.iter().enumerate() {
             let b = base(*k);
             let st = stats(*k, 1);
-            let r = Rect::new(px + 10.0, TOP + 28.0 + i as f32 * 44.0, WIN_W - px - 20.0, 41.0);
-            let afford = g.money >= b.cost;
+            let r = Rect::new(px + 10.0, TOP + 28.0 + i as f32 * 39.0, WIN_W - px - 20.0, 37.0);
+            let locked = g.level < unlock_level(*k);
+            let afford = g.money >= b.cost && !locked;
             let active = self.place_kind == Some(*k);
             let hot = r.contains(self.mouse);
             let bg = if active {
@@ -206,11 +211,11 @@ impl App {
             };
             draw_rectangle(r.x, r.y, r.w, r.h, bg);
             draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5, if active { b.color } else { with_alpha(b.color, 0.35) });
-            draw_gun(*k, vec2(r.x + 24.0, r.y + 20.5), -0.8, 1, 0.0, true, self.time);
+            draw_gun(*k, vec2(r.x + 24.0, r.y + 18.5), -0.8, 1, 0.0, true, self.time);
             text(&format!("{}", i + 1), r.x + 3.0, r.y + 11.0, 11, with_alpha(b.color, 0.9));
             let tc = if afford { WHITE } else { Color::new(0.45, 0.45, 0.48, 1.0) };
-            text(&fit(b.name, 14, r.w - 100.0), r.x + 48.0, r.y + 13.0, 14, tc);
-            text(&format!("${}", b.cost), r.x + r.w - 42.0, r.y + 13.0, 15, if afford { RUNE_GOLD } else { NEON_RED });
+            text(&fit(b.name, 14, r.w - 100.0), r.x + 48.0, r.y + 12.0, 14, tc);
+            text(&format!("${}", b.cost), r.x + r.w - 42.0, r.y + 12.0, 15, if afford { RUNE_GOLD } else { NEON_RED });
             let extra = if st.splash > 0.0 {
                 format!(" · blast {:.0}", st.splash)
             } else if st.chain > 0 {
@@ -222,12 +227,26 @@ impl App {
             };
             let extra = if hits_air(*k) { " · air+ground".to_string() } else { extra };
             let line2 = if *k == TowerKind::Heal {
-                format!("+1 person every {:.0} s (to {:.0} s)", heal_interval(1), heal_interval(MAX_LEVEL))
+                format!("+1 person / {:.0} s · far out: bigger, faster", heal_interval(1))
+            } else if *k == TowerKind::Barracks {
+                format!("1 soldier / {:.0} s · far out: stronger", soldier_interval(1))
             } else {
                 format!("Dmg {:.0} · {:.2}/s · range {:.0}{}", st.dmg, st.rate, st.range, extra)
             };
-            text(&line2, r.x + 48.0, r.y + 26.0, 11, Color::new(0.72, 0.78, 0.82, 1.0));
-            text(b.blurb, r.x + 48.0, r.y + 37.0, 10, with_alpha(b.color, 0.8));
+            text(&line2, r.x + 48.0, r.y + 24.0, 11, Color::new(0.72, 0.78, 0.82, 1.0));
+            text(b.blurb, r.x + 48.0, r.y + 34.0, 10, with_alpha(b.color, 0.8));
+            if locked {
+                // Not yet: a dark veil with the realm where it unlocks.
+                let l = unlock_level(*k);
+                draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, Color::new(0.05, 0.06, 0.07, 0.96));
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.35, 0.35, 0.38, 1.0));
+                let lx = r.x + 18.0;
+                let ly = r.y + 20.0;
+                draw_rectangle(lx, ly - 2.0, 12.0, 9.0, Color::new(0.75, 0.62, 0.3, 1.0));
+                draw_circle_lines(lx + 6.0, ly - 3.0, 4.0, 1.6, Color::new(0.75, 0.62, 0.3, 1.0));
+                text(&fit(b.name, 14, r.w - 60.0), r.x + 48.0, r.y + 15.0, 14, Color::new(0.55, 0.55, 0.58, 1.0));
+                text(&format!("Unlocks in {} (map {l})", realm_name(l)), r.x + 48.0, r.y + 30.0, 12, Color::new(1.0, 0.8, 0.4, 1.0));
+            }
             if click && hot && afford && g.outcome == crate::game::Outcome::Playing {
                 acts.push(Action::Choose(*k));
                 self.click_snd.set(true);
@@ -284,17 +303,28 @@ impl App {
             };
             let next_lvl = if t.level < MAX_LEVEL { Some(t.level + 1) } else { None };
             if t.kind == TowerKind::Heal {
-                line("Revives", format!("1 / {:.0} s", heal_interval(t.level)), next_lvl.map(|l| format!("1 / {:.0} s", heal_interval(l))), y0 + 52.0);
-                line("Revived", format!("{}", t.revived), None, y0 + 68.0);
+                let sz = t.size;
+                line("Size", format!("{:.0} %", sz * 100.0), None, y0 + 52.0);
+                line("Revives", format!("1 / {:.1} s", heal_interval(t.level) / sz), next_lvl.map(|l| format!("1 / {:.1} s", heal_interval(l) / sz)), y0 + 68.0);
+                line("Revived", format!("{}", t.revived), None, y0 + 84.0);
                 let (status, sc) = if t.overcrowded {
                     ("OVERCROWDED: costs people!", Color::new(1.0, 0.6, 0.2, 1.0))
                 } else {
                     ("Healing", Color::new(0.5, 1.0, 0.7, 1.0))
                 };
-                text(status, px + 20.0, y0 + 86.0, 13, sc);
+                text(status, px + 20.0, y0 + 102.0, 13, sc);
                 if t.overcrowded {
-                    text("Build a new block (B) or sell", px + 20.0, y0 + 102.0, 12, GRAY);
+                    text("Build a new block (B) or sell", px + 20.0, y0 + 117.0, 12, GRAY);
                 }
+            } else if t.kind == TowerKind::Barracks {
+                let sz = t.size;
+                let i = self.selected.unwrap_or(usize::MAX);
+                let out = g.soldiers.iter().filter(|s| s.alive && s.src == i).count();
+                line("Size", format!("{:.0} %", sz * 100.0), None, y0 + 52.0);
+                line("Soldier", format!("1 / {:.0} s", soldier_interval(t.level)), next_lvl.map(|l| format!("1 / {:.0} s", soldier_interval(l))), y0 + 68.0);
+                line("Strength", format!("{:.0} hp · {:.0} dmg", SOLDIER_HP * sz, SOLDIER_DMG * sz), None, y0 + 84.0);
+                line("Out now", format!("{out} of {SOLDIERS_PER_HUT}"), None, y0 + 100.0);
+                line("Escorted", format!("{}", t.revived), None, y0 + 116.0);
             } else {
             line("Damage", format!("{:.0}", st.dmg), nx.map(|n| format!("{:.0}", n.dmg)), y0 + 52.0);
             line("Fire rate", format!("{:.2}/s", st.rate), nx.map(|n| format!("{:.2}/s", n.rate)), y0 + 68.0);
@@ -333,28 +363,95 @@ impl App {
             }
         } else if let Some(k) = self.place_kind {
             text(&fit(&format!("Building: {}", base(k).name), 16, 240.0), px + 20.0, y0 + 24.0, 16, base(k).color);
-            let lines = ["Click a free spot next to a", "street to build it there.", "", "Guns can't stand on streets.", "Right-click or Esc to stop."];
+            let lines: [&str; 5] = if is_hut(k) {
+                [
+                    "Huts grow the farther they are",
+                    "from the longhouse: double size",
+                    "at the edge of the map square.",
+                    if k == TowerKind::Barracks { "Bigger = stronger soldiers." } else { "Bigger = revives faster." },
+                    "Right-click or Esc to stop.",
+                ]
+            } else {
+                ["Click a free spot next to a", "street to build it there.", "", "Guns can't stand on streets.", "Right-click or Esc to stop."]
+            };
             for (i, l) in lines.iter().enumerate() {
                 text(l, px + 20.0, y0 + 50.0 + i as f32 * 19.0, 14, Color::new(0.75, 0.82, 0.86, 1.0));
             }
         } else {
             text("How to play", px + 20.0, y0 + 24.0, 16, NEON);
             let lines = [
-                "1-7 pick, click to build · U upgrade",
-"Waves come by themselves; W = early",
+                "1-8 pick, click to build · U upgrade",
+                "Waves come by themselves; W = early",
                 "Draugr at the longhouse kill people.",
-                "Flyers: only Heimdall Flak hits them.",
                 "Healing hut (7) revives people;",
-                "when full it overcrowds — click the",
-                "longhouse or press B for a new block.",
+                "Barracks (8) soldiers guard them.",
+                "Huts far out are bigger and better.",
+                "Click a citizen/soldier: stop / go.",
             ];
             for (i, l) in lines.iter().enumerate() {
                 text(l, px + 20.0, y0 + 46.0 + i as f32 * 20.0, 13, Color::new(0.75, 0.82, 0.86, 1.0));
             }
         }
 
-        // Routes.
         let y1 = y0 + 218.0;
+        let sel_gun = self.selected.and_then(|i| g.towers.get(i)).filter(|t| !is_hut(t.kind));
+        if let Some(t) = sel_gun {
+            // Targets of the selected gun: "any enemy" (default) or switch kinds of this wave off.
+            let any = t.excluded.is_empty();
+            text("Targets this wave:", px + 12.0, y1, 14, Color::new(1.0, 0.85, 0.5, 1.0));
+            let ar = Rect::new(WIN_W - 112.0, y1 - 14.0, 100.0, 20.0);
+            let hot = ar.contains(self.mouse);
+            draw_rectangle(ar.x, ar.y, ar.w, ar.h, if any { Color::new(0.2, 0.55, 0.3, 1.0) } else if hot { Color::new(0.2, 0.25, 0.3, 1.0) } else { Color::new(0.1, 0.12, 0.14, 1.0) });
+            draw_rectangle_lines(ar.x, ar.y, ar.w, ar.h, 1.0, if any { Color::new(0.5, 1.0, 0.6, 1.0) } else { GRAY });
+            text_c(if any { "• Any enemy •" } else { "Any enemy" }, ar.x + ar.w / 2.0, ar.y + 15.0, 13, WHITE);
+            if click && hot {
+                acts.push(Action::TargetAny);
+                self.click_snd.set(true);
+            }
+            let kinds: Vec<ZKind> = g.wave_kinds().into_iter().filter(|k| can_hurt(t.kind, *k)).collect();
+            let mut hover_name: Option<&str> = None;
+            for (i, k) in kinds.iter().enumerate() {
+                let cr = Rect::new(px + 12.0 + (i % 8) as f32 * 32.0, y1 + 8.0 + (i / 8) as f32 * 34.0, 30.0, 30.0);
+                let off = t.excluded.contains(k);
+                let hot = cr.contains(self.mouse);
+                draw_rectangle(cr.x, cr.y, cr.w, cr.h, crate::scene::GRASS);
+                let zc = crate::help::sample_zombie(*k, vec2(cr.x + 15.0, cr.y + 16.0), self.time);
+                let s = match k {
+                    ZKind::Ant => 1.6,
+                    ZKind::Boss | ZKind::Giant => 0.55,
+                    ZKind::Flyer => 0.4,
+                    ZKind::Wolf => 0.45,
+                    ZKind::Brute | ZKind::Iron => 0.75,
+                    _ => 0.95,
+                };
+                crate::sprites::set_scale(s);
+                crate::sprites::draw_draugr(&zc, Vec2::ZERO);
+                crate::sprites::set_scale(1.0);
+                if off {
+                    draw_rectangle(cr.x, cr.y, cr.w, cr.h, Color::new(0.0, 0.0, 0.0, 0.6));
+                    draw_line(cr.x + 3.0, cr.y + 3.0, cr.x + cr.w - 3.0, cr.y + cr.h - 3.0, 2.5, NEON_RED);
+                }
+                draw_rectangle_lines(cr.x, cr.y, cr.w, cr.h, if hot { 2.0 } else { 1.0 }, if off { NEON_RED } else { Color::new(0.5, 1.0, 0.6, 1.0) });
+                if hot {
+                    hover_name = Some(zinfo(*k).0);
+                }
+                if click && hot {
+                    acts.push(Action::ToggleTarget(*k));
+                    self.click_snd.set(true);
+                }
+            }
+            let hint = match hover_name {
+                Some(n) => format!("{n}: click to switch on/off"),
+                None if any => "Shoots at any enemy. Click a picture to skip that kind.".to_string(),
+                None => "Crossed-out kinds are ignored by this gun.".to_string(),
+            };
+            // The hint goes under the pictures (room for it only with one row).
+            let rows = (kinds.len() + 7) / 8;
+            if rows <= 1 {
+                text(&fit(&hint, 11, WIN_W - px - 24.0), px + 12.0, y1 + 56.0, 11, Color::new(0.7, 0.75, 0.8, 1.0));
+            }
+        } else {
+        // Routes.
         text("Draugr come along:", px + 12.0, y1, 14, Color::new(1.0, 0.45, 0.4, 1.0));
         // Escalation stage of the current (or next) wave.
         let tier = escalation(g.level, g.wave.max(1));
@@ -379,6 +476,7 @@ impl App {
         };
         text(&fit(&note, 12, WIN_W - px - 24.0), px + 12.0, yy, 12, nc);
         drawn.push("streets");
+        }
 
         // Wave button, speed button and the round pause/play key.
         let wr = Rect::new(px + 10.0, WIN_H - 112.0, WIN_W - px - 20.0, 42.0);
