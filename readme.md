@@ -222,3 +222,9 @@ exits) and `--self-test <file.json>` (plays a scripted game and reports whether 
 your saved game or uses the internet.
 
 All gameplay numbers are listed in [MECHANICS.md](MECHANICS.md) (and `mechanics.json`).
+
+## Support
+
+If you want to support this work, then consider buying me a coffee.
+
+[<img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=megaproaktiv&button_colour=5F7FFF&font_colour=ffffff&font_family=Bree&outline_colour=000000&coffee_colour=FFDD00" alt="Buy me a coffee" height="48">](https://www.buymeacoffee.com/megaproaktiv)
